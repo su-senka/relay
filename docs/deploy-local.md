@@ -80,8 +80,9 @@ $0 so going over quota can never cost anything.
    dotnet run --project src/Relay.AppHost
    ```
 
-3. Open the Ports tab and click the address next to Relay (port 5205). Sign in as `admin` or `member`
-   with `Relay123!`.
+3. Open the Ports tab and click the address next to Relay (port 5205):
+   `https://<codespace>-5205.app.github.dev`. The plain `https://<codespace>.github.dev` address is
+   the editor, not the app. Sign in as `admin` or `member` with `Relay123!`.
 
 The Aspire dashboard is the address on port 17205. Its login link is printed in the terminal. Swap
 `localhost:17205` in that link for the forwarded address.
@@ -146,6 +147,7 @@ proxy and the main pages. Point it at another address with `RELAY_BASE_URL`.
 |---|---|
 | Browser warns about the certificate | Run `dotnet dev-certs https --trust`. |
 | Sign-in loops back to Keycloak | Port 8080 is taken by something else, so the issuer doesn't match. Free the port. |
+| Codespace: sign-in page doesn't load, or the dashboard shows Keycloak on `https://localhost:8080` | The Keycloak container is left over from an older AppHost. Remove it with `docker rm -f $(docker ps -aq --filter name=keycloak)` and start the AppHost again. |
 | Codespace: Keycloak says "Invalid parameter: redirect_uri" | The realm was imported before the codespace address was known. Remove the `keycloak` container and restart the AppHost. |
 | The name shows as "Unknown user" | The person's GUID is not in `People`. Re-seed, or check that the realm user ids match `DemoDataSeeder`. |
 | Attachments won't open in Collabora | Collabora can't reach the API at `host.docker.internal:5195`. On Linux, add `--add-host=host.docker.internal:host-gateway` to the container. |

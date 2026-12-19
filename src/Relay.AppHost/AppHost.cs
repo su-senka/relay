@@ -20,12 +20,17 @@ var database = sql.AddDatabase("relaydb");
 // A fixed port keeps the backchannel address (http://localhost:8080) stable for the API and the BFF.
 // KC_HOSTNAME pins the issuer to the address the browser uses; backchannel-dynamic lets the services
 // keep calling Keycloak on localhost under that same issuer.
+#pragma warning disable ASPIRECERTIFICATES001 // WithoutHttpsCertificate is experimental in Aspire 17
 var keycloak = builder.AddKeycloak("keycloak", port: 8080)
+    // Plain HTTP: Aspire would otherwise hand Keycloak the dev certificate, which isn't trusted in a
+    // codespace (Linux) and would change the issuer scheme. The codespace forwarder adds TLS in front.
+    .WithoutHttpsCertificate()
     .WithRealmImport("./Realms")
     .WithEnvironment("RELAY_WEB_URL", urls.Web)
     .WithEnvironment("KC_HOSTNAME", urls.Keycloak)
     .WithEnvironment("KC_HOSTNAME_BACKCHANNEL_DYNAMIC", "true")
     .WithLifetime(ContainerLifetime.Persistent);
+#pragma warning restore ASPIRECERTIFICATES001
 
 if (urls.IsCodespace)
     keycloak.WithEnvironment("KC_PROXY_HEADERS", "xforwarded");
@@ -43,7 +48,7 @@ var api = builder.AddDotnetProject("api", "../Relay.Api")
     .WithEnvironment("ApplicationAddress", urls.Web)
     .WithEnvironment("EmailNotifications__BaseUrl", urls.Web)
     .WithEnvironment("Wopi__FrontendOrigin", urls.Web)
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health", endpointName: "http");
 
 if (collaboraEnabled)
 {
@@ -72,7 +77,7 @@ builder.AddDotnetProject("web", "../Relay.Web")
     .WaitFor(client)
     .WithEnvironment("ReverseProxy__Clusters__api__Destinations__primary__Address", api.GetEndpoint("https"))
     .WithEnvironment("ReverseProxy__Clusters__client__Destinations__primary__Address", client.GetEndpoint("http"))
-    .WithHttpHealthCheck("/health")
+    .WithHttpHealthCheck("/health", endpointName: "http")
     .WithExternalHttpEndpoints();
 
 builder.Build().Run();
