@@ -2,7 +2,8 @@
   "name": "Relay",
   "image": "mcr.microsoft.com/devcontainers/dotnet:2-11.0",
   "features": {
-    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    // The .NET 11 image is Ubuntu resolute, which has no moby packages: use Docker CE instead.
+    "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": false },
     "ghcr.io/devcontainers/features/node:1": { "version": "22" }
   },
 
