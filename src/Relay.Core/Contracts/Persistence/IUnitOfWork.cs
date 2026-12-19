@@ -21,6 +21,12 @@ public interface IUnitOfWork
 
     Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Serialises hierarchy-path and code allocation until the current transaction ends: both are
+    /// "last one + 1" reads, so two concurrent creates would otherwise pick the same value.
+    /// </summary>
+    Task AcquireAllocationLockAsync(CancellationToken cancellationToken = default);
+
     Task BeginTransactionAsync();
     Task CommitTransactionAsync();
     Task RollbackTransactionAsync();

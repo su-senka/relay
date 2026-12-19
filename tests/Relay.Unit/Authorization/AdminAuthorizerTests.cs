@@ -202,16 +202,31 @@ public sealed class CommentAuthorizerTests
     }
 
     [Fact]
-    public async Task AddComment_RequiresWriteAccess()
+    public async Task AddComment_Denied_WithoutReadAccess()
     {
         var user = Authenticated();
         var authz = Substitute.For<IAssignmentAuthorizationService>();
-        authz.CanWriteAttachmentsAsync(11, user).Returns(false);
+        authz.CanReadAttachmentsAsync(11, user).Returns(false);
+        authz.CanEditAssignmentAsync(11, user).Returns(true);
         var sut = new AddCommentAuthorizer(PrincipalOf(user), authz);
 
         var result = await sut.AuthorizeAsync(new AddCommentCommand(11, "hi", Guid.NewGuid().ToString()), CancellationToken.None);
 
         result.IsAuthorized.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AddComment_Allowed_WithReadAccessOnly()
+    {
+        var user = Authenticated();
+        var authz = Substitute.For<IAssignmentAuthorizationService>();
+        authz.CanReadAttachmentsAsync(11, user).Returns(true);
+        authz.CanEditAssignmentAsync(11, user).Returns(false);
+        var sut = new AddCommentAuthorizer(PrincipalOf(user), authz);
+
+        var result = await sut.AuthorizeAsync(new AddCommentCommand(11, "hi", Guid.NewGuid().ToString()), CancellationToken.None);
+
+        result.IsAuthorized.ShouldBeTrue();
     }
 
     [Fact]

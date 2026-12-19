@@ -1,8 +1,8 @@
 using System.Text.Json;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Relay.Core.Common.Jobs;
-using Relay.Core.Contracts.Push;
 using Relay.Core.Features.Auditing;
 using Relay.Core.Features.Notifications;
 using Relay.Infra.Persistence.Context;
@@ -13,18 +13,23 @@ public sealed class OutboxProcessor(
     RelayContext db,
     IAssignmentEditedNotifier notifier,
     IEmailNotificationService emailNotifier,
-    IPushNotificationDispatcher pushDispatcher,
     ICurrentDispatchContext dispatchContext,
     ILogger<OutboxProcessor> logger)
 {
     private const int BatchSize = 50;
     private const int MaxAttempts = 5;
+    private const string LegacyPushDispatchType = "PushDispatch";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    // DATA-02: the job runs every 10 s. An overlapping trigger fails to get the lock and is deleted; the next one
+    // picks up the rest. Per-message failures are counted in Attempts (MaxAttempts), so Hangfire's retry is not needed.
+    [DisableConcurrentExecution(timeoutInSeconds: 0)]
+    [AutomaticRetry(Attempts = 0, OnAttemptsExceeded = AttemptsExceededAction.Delete)]
     public async Task ProcessPendingAsync(CancellationToken cancellationToken = default)
     {
+        var now = DateTime.UtcNow;
         var pending = await db.Set<OutboxMessage>()
-            .Where(m => m.ProcessedAtUtc == null && m.Attempts < MaxAttempts)
+            .Where(m => m.ProcessedAtUtc == null && m.Attempts < MaxAttempts && (m.NotBeforeUtc == null || m.NotBeforeUtc <= now))
             .OrderBy(m => m.Id)
             .Take(BatchSize)
             .ToListAsync(cancellationToken);
@@ -60,7 +65,8 @@ public sealed class OutboxProcessor(
         {
             case AssignmentEditedNotification.MessageType:
                 var notification = Deserialize<AssignmentEditedNotification>(message);
-                await notifier.NotifyAsync(notification, cancellationToken);
+                if (notification.HasContent)
+                    await notifier.NotifyAsync(notification, cancellationToken);
                 break;
 
             case AssignmentCreatedNotification.MessageType:
@@ -70,12 +76,14 @@ public sealed class OutboxProcessor(
 
             case AssignmentReviewSubmittedNotification.MessageType:
                 var submitted = Deserialize<AssignmentReviewSubmittedNotification>(message);
-                await emailNotifier.NotifyReviewSubmittedAsync(submitted.AssignmentId, submitted.ActorGuid, cancellationToken);
+                await emailNotifier.NotifyReviewSubmittedAsync(
+                    submitted.AssignmentId, submitted.ActorGuid, submitted.Note, cancellationToken);
                 break;
 
             case AssignmentReviewRejectedNotification.MessageType:
                 var rejected = Deserialize<AssignmentReviewRejectedNotification>(message);
-                await emailNotifier.NotifyReviewRejectedAsync(rejected.AssignmentId, rejected.ActorGuid, cancellationToken);
+                await emailNotifier.NotifyReviewRejectedAsync(
+                    rejected.AssignmentId, rejected.ActorGuid, rejected.Note, cancellationToken);
                 break;
 
             case AttachmentAddedNotification.MessageType:
@@ -94,10 +102,14 @@ public sealed class OutboxProcessor(
                 await emailNotifier.NotifyAssignmentUnsharedAsync(unshared.AssignmentId, unshared.DepartmentId, cancellationToken);
                 break;
 
-            case PushDispatchMessage.MessageType:
-                var push = Deserialize<PushDispatchMessage>(message);
-                await pushDispatcher.DispatchAsync(
-                    push.RecipientIds, push.Title, push.Body, push.Data, cancellationToken);
+            case AssignmentCascadeNotification.MessageType:
+                await emailNotifier.NotifyCascadeAsync(Deserialize<AssignmentCascadeNotification>(message), cancellationToken);
+                break;
+
+            case LegacyPushDispatchType:
+                // iPhone push went with the mobile app. Rows queued before the upgrade
+                // are marked done instead of failing five times.
+                logger.LogInformation("Skipping legacy push outbox message {MessageId}", message.Id);
                 break;
 
             default:

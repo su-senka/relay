@@ -1,7 +1,7 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
@@ -37,6 +37,8 @@
         <ProjectReference Include="..\..\src\Relay.Core\Relay.Core.csproj" />
         <ProjectReference Include="..\..\src\Relay.Infra\Relay.Infra.csproj" />
         <ProjectReference Include="..\..\src\Relay.Api\Relay.Api.csproj" />
+        <ProjectReference Include="..\..\src\Relay.Web\Relay.Web.csproj" />
+        <!-- The server installer (Linux-only exe). Aliased: its internal Program must not clash with the apps'. -->
     </ItemGroup>
 
     <ItemGroup>

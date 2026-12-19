@@ -10,10 +10,10 @@ export interface NotificationHistoryCursor {
 }
 
 export const notificationsApi = {
-  
+
   list: () => http.get<ListNotificationsResponse>(base),
 
-  
+
   history: (cursor?: NotificationHistoryCursor, take = 20) => {
     const params = new URLSearchParams({ take: String(take) });
     if (cursor) {

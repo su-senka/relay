@@ -3,6 +3,7 @@ using Relay.Core.Contracts.People;
 using Relay.Core.Contracts.Persistence;
 using Relay.Core.Domain.Entities;
 using Relay.Core.Domain.Enums;
+using Relay.Core.Features.Assignments.Authorization;
 using Relay.Core.Features.Assignments.Models;
 using Relay.Core.Features.Categories.Models;
 using Relay.Core.Features.Sections.Models;
@@ -15,11 +16,12 @@ using Department = Relay.Core.Domain.Entities.Department;
 
 namespace Relay.Core.Features.Assignments.Queries.GetAssignmentById;
 
-public class GetAssignmentByIdHandler(IUnitOfWork unitOfWork, IPeopleDirectory directory)
+public class GetAssignmentByIdHandler(IUnitOfWork unitOfWork, IPeopleDirectory directory, IAssignmentVisibilityResolver visibility)
     : IRequestHandler<GetAssignmentByIdQuery, AssignmentResponse>
 {
     public async Task<AssignmentResponse> Handle(GetAssignmentByIdQuery request, CancellationToken cancellationToken)
     {
+        await visibility.EnsureVisibleAsync(request.Id, cancellationToken);
         var assignment = await unitOfWork.AssignmentRepository.GetDetailByIdAsync(request.Id);
 
         var bo = await MapAssignmentToAssignmentProjection(assignment);
@@ -33,7 +35,6 @@ public class GetAssignmentByIdHandler(IUnitOfWork unitOfWork, IPeopleDirectory d
             Name = bo.Name,
             Description = bo.Description,
             State = (int)bo.State,
-            Priority = (int)bo.Priority,
             ResponsibleGuid = bo.Responsible?.Guid,
             DateStarted = bo.DateStarted,
             DateOfExpectedCompletion = bo.DateOfExpectedCompletion,
@@ -68,10 +69,10 @@ public class GetAssignmentByIdHandler(IUnitOfWork unitOfWork, IPeopleDirectory d
             DateStarted = source.DateStarted,
             DateOfExpectedCompletion = source.DateOfExpectedCompletion,
             PercentFinished = source.PercentFinished,
-            Priority = (PriorityBo)source.Priority,
             Level = source.Level,
             Description = source.Description,
-            Year = source.Year
+            Year = source.Year,
+            IsLocked = source.IsLocked
         };
 
     private static AssignmentProjection MapSections(AssignmentProjection destination, IEnumerable<Section> sections)

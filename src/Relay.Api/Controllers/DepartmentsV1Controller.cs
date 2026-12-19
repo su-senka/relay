@@ -7,9 +7,10 @@ using static Relay.Api.ServiceCollectionExtensions;
 
 using Relay.Core.Extensions;
 using Relay.Core.Features.Departments.Commands.AddAdminToDepartment;
-using Relay.Core.Features.Departments.Commands.BindDepartmentToPerson;
+using Relay.Core.Features.Departments.Queries.ListDepartmentMembers;
 using Relay.Core.Features.Departments.Commands.CreateDepartment;
 using Relay.Core.Features.Departments.Commands.RemoveAdminFromDepartment;
+using Relay.Core.Features.Departments.Commands.UpdateDepartment;
 using Relay.Core.Features.Departments.Queries.CheckIsAnyDepartmentAdmin;
 using Relay.Core.Features.Departments.Queries.CheckIsDepartmentAdmin;
 using Relay.Core.Features.Departments.Queries.GetAllDepartmentIds;
@@ -18,7 +19,6 @@ using Relay.Core.Features.Departments.Queries.GetDepartmentById;
 using Relay.Core.Features.Departments.Queries.GetUsersDepartment;
 using Relay.Core.Features.Departments.Queries.SearchDepartments;
 using Relay.Core.Features.Departments.Contracts.Commands.AddAdminToDepartment;
-using Relay.Core.Features.Departments.Contracts.Commands.BindDepartmentToPerson;
 using Relay.Core.Features.Departments.Contracts.Commands.CreateDepartment;
 using Relay.Core.Features.Departments.Contracts.Queries.CheckIsAnyDepartmentAdmin;
 using Relay.Core.Features.Departments.Contracts.Queries.CheckIsDepartmentAdmin;
@@ -45,6 +45,18 @@ public class DepartmentsV1Controller(IMediator mediator) : ControllerBase
     {
         var id = await mediator.Send(new CreateDepartmentCommand(request.Code, request.DepartmentName, request.Abbreviation), cancellationToken);
         return Created(string.Empty, new CreateDepartmentResponse { Id = id });
+    }
+
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Update(int id, [FromBody] UpdateDepartmentRequest request, CancellationToken cancellationToken)
+    {
+        await mediator.Send(new UpdateDepartmentCommand(id, request.DepartmentName, request.Abbreviation, request.AdminGuids ?? []), cancellationToken);
+        return NoContent();
     }
 
     [HttpGet("{id:int}")]
@@ -92,6 +104,22 @@ public class DepartmentsV1Controller(IMediator mediator) : ControllerBase
         return Ok(new GetUsersDepartmentResponse { Department = department });
     }
 
+    /// <summary>
+    /// Every department the caller may pick (all of them for a super admin, the ones they administer
+    /// otherwise). The app loads it once per page, so it stays outside the typed-search limit.
+    /// </summary>
+    [HttpGet]
+    [ProducesResponseType(typeof(SearchDepartmentsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<SearchDepartmentsResponse>> List(CancellationToken cancellationToken)
+    {
+        var departments = await mediator.Send(
+            new SearchDepartmentsQuery(SearchDepartmentsQuery.All, int.MaxValue, User.GetGuid(), User.IsSuperAdmin()),
+            cancellationToken);
+
+        return Ok(new SearchDepartmentsResponse { Departments = departments });
+    }
+
     [HttpGet("search")]
     [EnableRateLimiting(SearchRateLimitPolicy)]
     [ProducesResponseType(typeof(SearchDepartmentsResponse), StatusCodes.Status200OK)]
@@ -108,16 +136,14 @@ public class DepartmentsV1Controller(IMediator mediator) : ControllerBase
         return Ok(new SearchDepartmentsResponse { Departments = departments });
     }
 
-    [HttpPost("{departmentId:int}/members")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    /// <summary>The department's people, admins marked. For its admins and super admins.</summary>
+    [HttpGet("{departmentId:int}/members")]
+    [ProducesResponseType(typeof(IReadOnlyList<DepartmentMemberResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> BindDepartmentToPerson(int departmentId, [FromBody] BindDepartmentToPersonRequest request, CancellationToken cancellationToken)
-    {
-        await mediator.Send(new BindDepartmentToPersonCommand(request.PersonGuid, departmentId), cancellationToken);
-        return Ok();
-    }
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<DepartmentMemberResponse>>> GetMembers(int departmentId, CancellationToken cancellationToken)
+        => Ok(await mediator.Send(new ListDepartmentMembersQuery(departmentId), cancellationToken));
 
     [HttpPost("{departmentId:int}/admins")]
     [ProducesResponseType(StatusCodes.Status200OK)]

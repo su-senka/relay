@@ -39,7 +39,7 @@ public class CommentsRepository(RelayContext context) : ICommentsRepo
 
     public async Task RemoveAsync(int id)
     {
-        var comment = await context.Comments.FindAsync(id) ?? throw new Exception($"Komentar s id: {id} nebyl nalezen.");
+        var comment = await context.Comments.FindAsync(id) ?? throw new Exception($"Comment with id {id} was not found.");
 
         context.Comments.Remove(comment);
         await context.SaveChangesAsync();

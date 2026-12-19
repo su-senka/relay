@@ -34,6 +34,18 @@ public class CategoriesRepository(RelayContext context) : ICategoriesRepository
         return exists;
     }
 
+    public async Task<bool> AnyAssignmentsAsync(int id)
+        => await context.Assignments.AnyAsync(a => a.CategoryId == id);
+
+    public async Task<int?> GetDepartmentIdAsync(int id)
+        => await context.Categories.Where(x => x.Id == id).Select(x => (int?)x.DepartmentId).FirstOrDefaultAsync();
+
+    public async Task DeleteAsync(Category category)
+    {
+        context.Categories.Remove(category);
+        await context.SaveChangesAsync();
+    }
+
     public async Task UpdateAsync(Category sender)
     {
         context.Categories.Update(sender);

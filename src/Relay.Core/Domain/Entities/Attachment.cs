@@ -23,4 +23,6 @@ public class Attachment
     public required string FilePath { get; set; }
     public string Note { get; set; } = string.Empty;
     public bool IsHidden { get; set; }
+    /// <summary>File size in bytes. Null = not measured yet.</summary>
+    public long? SizeBytes { get; set; }
 }

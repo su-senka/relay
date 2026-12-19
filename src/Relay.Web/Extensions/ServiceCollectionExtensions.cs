@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Security.Claims;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -17,7 +18,46 @@ public static class ServiceCollectionExtensions
         AddAuthentication(services, configuration);
         AddAuthorization(services);
         AddApiProxy(services, configuration);
+        AddApiRateLimiter(services, configuration);
     }
+
+    /// <summary>The YARP routes <c>api</c>, <c>api-attachment-upload</c> and <c>api-manual-upload</c> name this policy.</summary>
+    public const string ApiRateLimitPolicy = "api";
+
+    /// <summary>
+    /// A generous per-person ceiling on /api: a backstop against a runaway client or a stolen cookie, not a
+    /// throttle for normal use. Hangfire is not under it; its dashboard polls.
+    /// </summary>
+    private static void AddApiRateLimiter(IServiceCollection services, ConfigurationManager configuration)
+    {
+        var permits = configuration.GetValue("RateLimiting:ApiPermitsPerMinute", 600);
+
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                await context.HttpContext.Response.WriteAsJsonAsync(
+                    new { error = "Too many requests, try again in a moment." }, cancellationToken);
+            };
+
+            options.AddPolicy(ApiRateLimitPolicy, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(ApiRateLimitKey(httpContext), _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = permits,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                }));
+        });
+    }
+
+    /// <summary>The person (same claim order as the API's own limiter), else the caller's address.</summary>
+    internal static string ApiRateLimitKey(HttpContext httpContext)
+        => httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+           ?? httpContext.User.FindFirstValue("sub")
+           ?? httpContext.Connection.RemoteIpAddress?.ToString()
+           ?? "anonymous";
 
     private static void AddAuthentication(IServiceCollection services, ConfigurationManager configuration)
     {
@@ -33,7 +73,7 @@ public static class ServiceCollectionExtensions
             })
             .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
             {
-                options.Cookie.Name = "__Relay";
+                options.Cookie.Name = "Relay.Auth";
                 options.Cookie.HttpOnly = true;
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
@@ -76,6 +116,7 @@ public static class ServiceCollectionExtensions
                     NameClaimType = ClaimTypes.Name,
                     RoleClaimType = ClaimTypes.Role
                 };
+
             });
 
         services.ConfigureCookieOidcRefresh(
@@ -130,4 +171,5 @@ public static class ServiceCollectionExtensions
                 });
             });
     }
+
 }

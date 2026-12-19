@@ -9,13 +9,13 @@ namespace Relay.Unit.FileStorage;
 
 public sealed class LocalFileStorageServiceTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), $"relay-storage-tests-{Guid.NewGuid():N}");
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"pp-storage-tests-{Guid.NewGuid():N}");
     private readonly LocalFileStorageService _service;
 
     public LocalFileStorageServiceTests()
     {
         _service = new LocalFileStorageService(
-            Options.Create(new FileStorageOptions { Provider = FileStorageOptions.LocalProvider, Root = _root }),
+            Options.Create(new FileStorageOptions { Root = _root }),
             NullLogger<LocalFileStorageService>.Instance);
     }
 
@@ -47,6 +47,34 @@ public sealed class LocalFileStorageServiceTests : IDisposable
 
         Encoding.UTF8.GetString(await _service.GetFileAsync(identifier,
             TestContext.Current.CancellationToken)).ShouldBe("v2 with more bytes");
+    }
+
+    [Fact]
+    public async Task OpenRead_StreamsTheContent()
+    {
+        var identifier = await _service.SaveFileAsync("folder", "s.docx", Content("streamed"),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        await using var stream = await _service.OpenReadAsync(identifier, TestContext.Current.CancellationToken);
+        using var reader = new StreamReader(stream);
+        (await reader.ReadToEndAsync(TestContext.Current.CancellationToken)).ShouldBe("streamed");
+    }
+
+    [Fact]
+    public async Task GetInfo_ChangesWhenTheFileIsReplaced_AndMissingFilesThrow()
+    {
+        var identifier = await _service.SaveFileAsync("folder", "i.docx", Content("v1"),
+            cancellationToken: TestContext.Current.CancellationToken);
+        var before = await _service.GetInfoAsync(identifier, TestContext.Current.CancellationToken);
+        before.Length.ShouldBe(2);
+
+        await _service.ReplaceFileAsync(identifier, Content("version two"), TestContext.Current.CancellationToken);
+        var after = await _service.GetInfoAsync(identifier, TestContext.Current.CancellationToken);
+
+        after.Length.ShouldBe(11);
+        $"{after.Length}-{after.LastWriteUtc.Ticks}".ShouldNotBe($"{before.Length}-{before.LastWriteUtc.Ticks}");
+        await Should.ThrowAsync<FileNotFoundException>(() => _service.GetInfoAsync("folder/none.docx", TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<FileNotFoundException>(() => _service.OpenReadAsync("folder/none.docx", TestContext.Current.CancellationToken));
     }
 
     [Fact]

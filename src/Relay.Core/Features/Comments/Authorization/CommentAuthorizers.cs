@@ -12,8 +12,18 @@ public sealed class AddCommentAuthorizer(
     ICurrentUserPrincipal currentUser,
     IAssignmentAuthorizationService authorizationService) : IAuthorizer<AddCommentCommand>
 {
-    public Task<AuthorizationResult> AuthorizeAsync(AddCommentCommand request, CancellationToken cancellationToken)
-        => AssignmentWriteGuard.AuthorizeAsync(currentUser, authorizationService, request.AssignmentId, "comment on this assignment");
+    // Anyone who may read the task may comment on it — "Informed" included, although they
+    // have no write.
+    public async Task<AuthorizationResult> AuthorizeAsync(AddCommentCommand request, CancellationToken cancellationToken)
+    {
+        var user = currentUser.Principal;
+        if (user?.Identity?.IsAuthenticated != true)
+            return AuthorizationResult.Fail("Authentication required.");
+
+        return await authorizationService.CanReadAttachmentsAsync(request.AssignmentId, user)
+            ? AuthorizationResult.Success()
+            : AuthorizationResult.Fail("You are not authorized to comment on this assignment.");
+    }
 }
 
 public sealed class RemoveCommentAuthorizer(

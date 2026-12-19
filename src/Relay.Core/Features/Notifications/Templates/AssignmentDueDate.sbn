@@ -1,29 +1,25 @@
 {{
-  if day_before_due == 1
+  if calendar_days == 1
 }}
-  <p>
-    <h3>
-      Today is the deadline of <a href="{{ assignment_uri }}"><b>{{ code }}</b></a>
-    </h3>
-  </p>
+  <div class="line"><h3>
+      Task due tomorrow: <a href="{{ assignment_uri | html.escape }}"><b>{{ code | html.escape }}</b></a>
+    </h3></div>
 {{
   else
 }}
+  <div class="line"><h3>
+      Deadline approaching for task <a href="{{ assignment_uri | html.escape }}"><b>{{ code | html.escape }}</b></a>
+    </h3></div>
   <p>
-    <h3>
-      The deadline is approaching for <a href="{{ assignment_uri }}"><b>{{ code }}</b></a>
-    </h3>
-  </p>
-  <p>
-    <b>{{ day_before_due }} days left</b>
+    <b>{{ remaining | html.escape }}</b>
   </p>
 {{
   end
 }}
 
 <p>
-  Assignment <a href="{{ assignment_uri }}"><b>{{ name }}</b></a>
+  Task name <a href="{{ assignment_uri | html.escape }}"><b>{{ name | html.escape }}</b></a>
 </p>
 <p>
-  Due on <b>{{ date_of_expected_completion }}</b>
+  Deadline <b>{{ date_of_expected_completion | html.escape }}</b>
 </p>

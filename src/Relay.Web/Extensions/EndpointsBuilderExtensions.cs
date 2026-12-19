@@ -29,7 +29,7 @@ public static class EndpointsBuilderExtensions
             return Results.Empty;
         }).RequireAuthorization();
 
-        app.MapGet("/bff/user", (HttpContext ctx, IWebHostEnvironment env) =>
+        app.MapGet("/bff/user", (HttpContext ctx, IWebHostEnvironment env, IConfiguration config) =>
         {
             var user = ctx.User;
 
@@ -37,6 +37,8 @@ public static class EndpointsBuilderExtensions
             {
                 return Results.Unauthorized();
             }
+
+            var supportUrl = config["Support:Url"];
 
             return Results.Ok(new
             {
@@ -48,6 +50,8 @@ public static class EndpointsBuilderExtensions
                 Roles = user.FindAll(System.Security.Claims.ClaimTypes.Role).Select(c => c.Value),
                 Claims = user.Claims.Select(c => new { c.Type, c.Value }),
                 Environment = env.EnvironmentName,
+                // The ticket-form link for the side navigation; null hides it.
+                SupportUrl = string.IsNullOrWhiteSpace(supportUrl) ? null : supportUrl,
             });
         }).AllowAnonymous();
     }
@@ -64,6 +68,9 @@ public static class EndpointsBuilderExtensions
         }
     }
 
-    private static bool IsLocalUrl(string? url)
-        => !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//") && !url.StartsWith("/\\");
+    // Control characters are rejected first: browsers strip tab/CR/LF, so "/\t/evil.example" would become "//evil.example".
+    internal static bool IsLocalUrl(string? url)
+        => !string.IsNullOrEmpty(url)
+           && !url.Any(c => c < 0x20 || c == 0x7F)
+           && url.StartsWith('/') && !url.StartsWith("//") && !url.StartsWith("/\\");
 }

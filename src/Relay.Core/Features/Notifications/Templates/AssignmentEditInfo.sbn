@@ -1,51 +1,43 @@
-<p>
-    <h3><b>{{ author_name }}</b> changed <a href="{{ assignment_uri }}">{{ assignment_code }}</a></h3>
-</p>
-<p>
-    <h3>Assignment: <a href="{{ assignment_uri }}">{{ assignment_name }}</a></h3>
-</p>
-<div style="padding: 10px; border: 1px solid;">
+<div class="line"><h3><b>{{ author_name | html.escape }}</b> changed task <a href="{{ assignment_uri | html.escape }}">{{ assignment_code | html.escape }}</a></h3></div>
+<div class="line"><h3>Task name: <a href="{{ assignment_uri | html.escape }}">{{ assignment_name | html.escape }}</a></h3></div>
+{{ if has_note }}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="padding:16px 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td class="note" bgcolor="#f1f1f1" style="background-color:#f1f1f1;border-left:3px solid #1c1c1c;padding:12px 16px;">
     <h4><b>Change note</b></h4>
-    <ul>
-        <li>
-            {{ note }}
-        </li>
-    </ul>
-</div>
-<p>
-    <h4>Changes:</h4>
-</p>
-<div style="margin-left:30px;">
-    <table border="1" style="display:table;">
-        <thead>
-            <tr>
-                <th style="padding: 10px;">
-                    Field
-                </th>
-                <th style="padding: 10px;">
-                    Previous value
-                </th>
-                <th style="padding: 10px;">
-                    New value
-                </th>
-            </tr>
-        </thead>
-        <tbody>
-            {{ for change in property_changes }}
-                {{ if change }}
-                <tr>
-                    <td style="padding: 10px;">
-                        {{ change.property_name }}
-                    </td>
-                    <td style="padding: 10px;">
-                        {{ change.from }}
-                    </td>
-                    <td style="padding: 10px;">
-                        {{ change.to }}
-                    </td>
-                </tr>
-                {{ end }}
+    <div>{{ note | rich }}</div>
+</td></tr>
+</table>
+</td></tr>
+</table>
+{{ end }}
+{{ if cascade_line != "" }}
+<div class="line"><h4>{{ cascade_line | html.escape }}</h4></div>
+{{ end }}
+{{ if property_changes.size > 0 }}
+<div class="line"><h4>Changes:</h4></div>
+<table class="changes" width="100%" cellpadding="0" cellspacing="0">
+    <thead>
+        <tr>
+            <th bgcolor="#f1f1f1" style="padding: 10px;">Field</th>
+            <th bgcolor="#f1f1f1" style="padding: 10px;">Before</th>
+            <th bgcolor="#f1f1f1" style="padding: 10px;">After</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{ for change in property_changes }}
+        <tr>
+            <td style="padding: 10px;">{{ change.property_name | html.escape }}</td>
+            {{ if change.is_rich }}
+            <td style="padding: 10px;">{{ change.from | rich }}</td>
+            <td style="padding: 10px;">{{ change.to | rich }}</td>
+            {{ else }}
+            <td style="padding: 10px;">{{ change.from | html.escape }}</td>
+            <td style="padding: 10px;">{{ change.to | html.escape }}</td>
             {{ end }}
-        </tbody>
-    </table>
-</div>
+        </tr>
+        {{ end }}
+    </tbody>
+</table>
+{{ end }}

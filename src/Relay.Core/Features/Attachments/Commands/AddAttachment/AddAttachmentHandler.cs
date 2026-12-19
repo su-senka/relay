@@ -44,6 +44,8 @@ public class AddAttachmentHandler(
             throw new DuplicateAttachmentException(
                 $"An active attachment named '{safeFileName}' already exists for assignment {request.AssignmentId}.");
 
+        var now = DateTime.UtcNow; // the client's DateInserted is ignored (DATA-04)
+
         await using var stream = file.OpenReadStream();
         var storageIdentifier = await fileStorage.SaveFileAsync(
             folder: folder,
@@ -61,18 +63,20 @@ public class AddAttachmentHandler(
                 AssignmentId = request.AssignmentId,
                 Name = safeFileName,
                 AuthorGuid = authorGuid,
-                DateInserted = request.DateInserted,
+                DateInserted = now,
                 FilePath = storageIdentifier,
-                ContentType = file.ContentType
+                ContentType = file.ContentType,
+                SizeBytes = file.Length
             };
             await unitOfWork.AttachmentsRepository.AddAsync(entity);
             return entity.Id;
         }
 
         existing.AuthorGuid = authorGuid;
-        existing.DateInserted = request.DateInserted;
+        existing.DateInserted = now;
         existing.ContentType = file.ContentType;
         existing.FilePath = storageIdentifier;
+        existing.SizeBytes = file.Length;
         existing.IsHidden = false;
 
         await unitOfWork.AttachmentsRepository.UpdateAsync(existing);

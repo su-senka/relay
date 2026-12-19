@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Relay.Core.Features.Reservations.Commands.CreateReservedNumber;
 using Relay.Core.Features.Reservations.Commands.RemoveReservedNumber;
+using Relay.Core.Features.Reservations.Commands.UpdateReservedNumber;
 using Relay.Core.Features.Reservations.Queries.GetCommonUnusedReservedNumbers;
 using Relay.Core.Features.Reservations.Queries.GetReservedNumbers;
 using Relay.Core.Features.Reservations.Contracts.Commands.CreateReservedNumber;
@@ -82,6 +83,19 @@ public class ReservationsV1Controller(IMediator mediator)
         var response = await mediator.Send(command, cancellationToken);
 
         return CreatedAtAction(nameof(CreateReservedNumber), response);
+    }
+
+    [HttpPut("{guid:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateReservedNumber(Guid guid, [FromBody] UpdateReservedNumberRequest request, CancellationToken cancellationToken)
+    {
+        await mediator.Send(new UpdateReservedNumberCommand(guid, request.OwnerGuid, request.Note), cancellationToken);
+        return NoContent();
     }
 
     [HttpDelete("{guid:guid}")]

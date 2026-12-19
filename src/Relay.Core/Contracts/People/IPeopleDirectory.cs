@@ -6,10 +6,14 @@ namespace Relay.Core.Contracts.People;
 // department membership is managed in the app.
 public interface IPeopleDirectory
 {
-    Task<IEnumerable<DirectoryPerson>> SearchAsync(string nameQuery, int maxTake, int departmentId);
+    // Same-department people first.
+    Task<IEnumerable<DirectoryPerson>> SearchAsync(string nameQuery, int maxTake, int departmentCode);
 
     // Returns a placeholder for an unknown id, so a deleted or never-signed-in person still renders.
     Task<DirectoryPerson> GetPersonAsync(Guid guid);
+
+    async Task<IReadOnlyList<DirectoryPerson>> GetPeopleAsync(IReadOnlyCollection<Guid> guids)
+        => await Task.WhenAll(guids.Distinct().Select(GetPersonAsync));
 
     void Invalidate(Guid guid);
 }

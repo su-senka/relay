@@ -37,7 +37,7 @@ public class ProfileV1Controller(
 
         var maxBytes = options.Value.MaxUploadBytes;
         if (file.Length > maxBytes)
-            return BadRequest($"The image exceeds the maximum allowed size of {ProfilePhotoOptions.ToDisplayMegabytes(maxBytes)} MB.");
+            return BadRequest($"The image is over the {ProfilePhotoOptions.ToDisplayMegabytes(maxBytes)} MB limit.");
 
         if (!Guid.TryParse(User.GetGuid(), out var callerGuid))
             return Unauthorized();

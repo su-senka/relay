@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { http, ApiError, UNAUTHORIZED } from '../api/http';
+import { clearAllDrafts } from '../hooks/useCommentDraft';
 import type { UserInfo } from './types';
 
 export const userQueryKey = ['bff', 'user'] as const;
@@ -33,5 +34,7 @@ export function login(returnUrl?: string) {
 
 
 export function logout() {
+  // Unsent comments stay on this device only until the person leaves.
+  clearAllDrafts();
   window.location.assign('/bff/logout');
 }

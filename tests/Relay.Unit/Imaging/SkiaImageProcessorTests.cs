@@ -101,4 +101,43 @@ public sealed class SkiaImageProcessorTests
         using var decoded = SKBitmap.Decode(output);
         decoded.Width.ShouldBe(256);
     }
+
+    private static byte[] MakeSolid(int width, int height, SKEncodedImageFormat format)
+    {
+        using var bitmap = new SKBitmap(width, height, SKColorType.Gray8, SKAlphaType.Opaque);
+        bitmap.Erase(SKColors.Gray);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(format, 80);
+        return data.ToArray();
+    }
+
+    [Fact]
+    public void NormalizeToSquareJpeg_rejects_an_edge_over_the_limit_without_decoding()
+    {
+        var wide = MakeSolid(12_000, 100, SKEncodedImageFormat.Png);
+
+        Should.Throw<InvalidImageException>(() => _processor.NormalizeToSquareJpeg(wide, 256, 85, 16))
+            .ShouldNotBeOfType<ImageTooSmallException>();
+    }
+
+    [Fact]
+    public void NormalizeToSquareJpeg_rejects_more_than_40_megapixels()
+    {
+        var big = MakeSolid(7_000, 7_000, SKEncodedImageFormat.Png);
+
+        Should.Throw<InvalidImageException>(() => _processor.NormalizeToSquareJpeg(big, 256, 85, 16))
+            .Message.ShouldContain("too large");
+    }
+
+    [Fact]
+    public void NormalizeToSquareJpeg_downsizes_a_large_jpeg_through_the_scaled_decode()
+    {
+        var photo = MakeSolid(4_000, 3_000, SKEncodedImageFormat.Jpeg);
+
+        var output = _processor.NormalizeToSquareJpeg(photo, 256, 85, 16);
+
+        using var decoded = SKBitmap.Decode(output);
+        decoded.Width.ShouldBe(256);
+        decoded.Height.ShouldBe(256);
+    }
 }

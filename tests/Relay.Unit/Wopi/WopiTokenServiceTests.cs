@@ -14,7 +14,7 @@ public class WopiTokenServiceTests
     {
         AttachmentId = 42,
         UserGuid = Guid.Parse("11111111-1111-1111-1111-111111111111"),
-        UserName = "Zoë Demo-Admin",
+        UserName = "Test Admin",
         CanWrite = true,
         ExpiresAt = expiresAt ?? DateTimeOffset.UtcNow.AddMinutes(30)
     };

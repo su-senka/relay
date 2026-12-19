@@ -1,22 +1,12 @@
-<p>
-  <h3>
-    A new comment was added to <a href="{{ assignment_uri }}">{{ assignment_code }}</a>.
-  </h3>
-</p>
+<div class="line"><h3>
+    A new comment was added to task <a href="{{ assignment_uri | html.escape }}">{{ assignment_code | html.escape }}</a>.
+  </h3></div>
 
-<p>
-  <h3><b>Assignment: </b><a href="{{ assignment_uri }}">{{ assignment_name }}</a></h3>
-</p>
+<div class="line"><h3><b>Task name: </b><a href="{{ assignment_uri | html.escape }}">{{ assignment_name | html.escape }}</a></h3></div>
 
-<p>
-  <h4><b>Author: </b>{{ author_name }}</h4>
-</p>
+<div class="line"><h4><b>Author: </b>{{ author_name | html.escape }}</h4></div>
 
-<p>
-  <h4><b>Datum: </b>{{ date_created }}</h4>
-</p>
+<div class="line"><h4><b>Date: </b>{{ date_created | html.escape }}</h4></div>
 
-<p>
-  <h4><b>Comment:</b></h4>
-  <div>{{ comment_text }}</div>
-</p>
+<div class="line"><h4><b>Comment:</b></h4></div>
+<div>{{ comment_text | rich }}</div>

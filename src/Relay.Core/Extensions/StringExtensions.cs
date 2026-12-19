@@ -9,6 +9,10 @@ public static class StringExtensions
         if (code is not { Length: > 2 })
             return code ?? "";
 
+        // Codes are stored already grouped ("1000 26 183"); regrouping them doubles the spaces.
+        if (code.Any(char.IsWhiteSpace))
+            return code.Trim();
+
         var yearPart = ExtractYear(code);
         var triplets = GroupTriplets(code[2..]);
 

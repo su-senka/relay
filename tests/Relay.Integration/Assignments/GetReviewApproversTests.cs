@@ -65,8 +65,7 @@ public sealed class GetReviewApproversTests(DatabaseFixture fixture) : Integrati
             dateStarted: new DateTime(2025, 1, 1),
             dateOfExpectedCompletion: new DateTime(2025, 12, 31),
             percentFinished: 0,
-            dateCreated: new DateTime(2025, 1, 1),
-            priority: Priority.Normal);
+            dateCreated: new DateTime(2025, 1, 1));
         assignment.AssignHierarchyPath(HierarchyId.Parse(hierarchyPath));
         assignment.AssignCode(code);
         assignment.SetPrimaryDepartment(primaryDepartmentId);

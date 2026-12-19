@@ -27,6 +27,11 @@ public class Assignment : IHasDomainEvents, IAuditable
     public int PrimaryDepartmentId { get; private set; }
     public Department PrimaryDepartment { get; set; } = null!;
 
+    /// <summary>The position holder of a top-level assignment: the function, not a person, so the right
+    /// to approve follows whoever holds the function now. Always null below the top level.</summary>
+    public int? PositionId { get; private set; }
+    public Position? Position { get; set; }
+
     public int? CategoryId { get; private set; }
     public Category? Category { get; set; }
 
@@ -46,7 +51,6 @@ public class Assignment : IHasDomainEvents, IAuditable
     public int PercentFinished { get; private set; }
     public State State { get; private set; }
     public string Description { get; private set; } = string.Empty;
-    public Priority Priority { get; private set; }
 
     [Timestamp]
     public byte[] RowVersion { get; set; } = null!;
@@ -55,6 +59,23 @@ public class Assignment : IHasDomainEvents, IAuditable
     public DateTime? DateClosed { get; private set; }
 
     public DateTime? DeletedAtUtc { get; private set; }
+
+    /// <summary>
+    /// Set while the assignment is canceled only because its ancestor was: which ancestor,
+    /// and the state reopening that ancestor restores. Null for anything canceled on its own.
+    /// </summary>
+    public int? CanceledByAncestorId { get; private set; }
+    public State? StateBeforeAncestorCancel { get; private set; }
+
+    public DateTime? LockedAtUtc { get; private set; }
+    public Guid? LockedByGuid { get; private set; }
+
+    /// <summary>
+    /// Convenience for domain and mapping code. Query predicates must test
+    /// <see cref="LockedAtUtc"/> directly - this is not mapped, so EF cannot translate it.
+    /// </summary>
+    [NotMapped]
+    public bool IsLocked => LockedAtUtc is not null;
 
     public bool IsTransfered { get; private set; }
     public int? TransferedFromId { get; private set; }
@@ -91,7 +112,6 @@ public class Assignment : IHasDomainEvents, IAuditable
         DateTime dateOfExpectedCompletion,
         int percentFinished,
         DateTime dateCreated,
-        Priority priority = default,
         Guid? responsibleGuid = null)
         => new()
         {
@@ -108,11 +128,16 @@ public class Assignment : IHasDomainEvents, IAuditable
             DateOfExpectedCompletion = dateOfExpectedCompletion,
             PercentFinished = percentFinished,
             DateCreated = dateCreated,
-            Priority = priority,
             State = State.Ongoing,
         };
 
-    public void AssignHierarchyPath(HierarchyId path) => HierarchyPath = path;
+    /// <summary>Places the assignment in the tree. <see cref="Level"/> follows from the path (0 for a
+    /// top-level assignment), so no caller can set a level that disagrees with where it sits.</summary>
+    public void AssignHierarchyPath(HierarchyId path)
+    {
+        HierarchyPath = path;
+        Level = path.GetLevel() - 1;
+    }
     public void AssignCode(string code) => Code = code;
 
     public void SetPrimaryDepartment(int departmentId)
@@ -142,9 +167,18 @@ public class Assignment : IHasDomainEvents, IAuditable
 
     public void ChangeCategory(int? categoryId) => CategoryId = categoryId;
 
-    public void AssignResponsible(Guid responsibleGuid)
+    public void SetPosition(int? positionId)
     {
-        Raise(new AssignmentResponsibleChanged(Id, ResponsibleGuid, responsibleGuid));
+        if (positionId is not null && ParentId is not null)
+            throw new InvalidOperationException("Only a top-level assignment has a position.");
+        if (Position?.Id != positionId)
+            Position = null;
+        PositionId = positionId;
+    }
+
+    public void AssignResponsible(Guid responsibleGuid, string? oldName = null, string? newName = null)
+    {
+        Raise(new AssignmentResponsibleChanged(Id, ResponsibleGuid, responsibleGuid, oldName, newName));
         ResponsibleGuid = responsibleGuid;
     }
 
@@ -156,6 +190,10 @@ public class Assignment : IHasDomainEvents, IAuditable
 
     public void AddParticipant(Guid personGuid, Relationship relationship, Person? person = null)
     {
+        // One person counts once per role (DATA-06).
+        if (_assignmentPeople.Any(p => p.PersonGuid == personGuid && p.Relationship == relationship))
+            return;
+
         var participant = new AssignmentPerson { PersonGuid = personGuid, Relationship = relationship, Assignment = this };
         if (person is not null)
             participant.Person = person;
@@ -165,15 +203,19 @@ public class Assignment : IHasDomainEvents, IAuditable
     public void RemoveParticipant(Guid personGuid, Relationship relationship)
         => _assignmentPeople.RemoveAll(p => p.Relationship == relationship && p.PersonGuid == personGuid);
 
-    public void AssignPerson(Guid personGuid, Relationship relationship, string? personName)
+    /// <param name="byMention">The text mentioned them: they hear of it by the Mention.</param>
+    public void AssignPerson(Guid personGuid, Relationship relationship, string? personName, bool byMention = false)
     {
-        Raise(new PersonAssigned(Id, personGuid, relationship, personName));
+        if (_assignmentPeople.Any(p => p.PersonGuid == personGuid && p.Relationship == relationship))
+            return;
+
+        Raise(new PersonAssigned(Id, personGuid, relationship, personName, byMention));
         AddParticipant(personGuid, relationship);
     }
 
-    public void UnassignPerson(Guid personGuid, Relationship relationship)
+    public void UnassignPerson(Guid personGuid, Relationship relationship, string? personName = null)
     {
-        Raise(new PersonUnassigned(Id, personGuid, relationship, PersonName: null));
+        Raise(new PersonUnassigned(Id, personGuid, relationship, personName));
         RemoveParticipant(personGuid, relationship);
     }
 
@@ -227,9 +269,57 @@ public class Assignment : IHasDomainEvents, IAuditable
         State = State.InReview;
     }
 
+    /// <summary>
+    /// A state change a person made in the edit: recorded here and, for a sub-task, on its parent.
+    /// Completed and Canceled close it at <paramref name="nowUtc"/>; anything else reopens it.
+    /// </summary>
+    public void TransitionTo(State newState, DateTime nowUtc)
+    {
+        if (State == newState)
+            return;
+        // Canceled with its ancestor: it comes back when the ancestor does, not on its own.
+        if (CanceledByAncestorId is not null)
+            throw new AncestorCanceledException(Id);
+
+        Raise(new AssignmentStateChanged(Id, State, newState, IsSystemGenerated: false));
+        RaiseOnParent(State, newState);
+        ChangeState(newState, newState is State.Completed or State.Canceled ? nowUtc : null);
+    }
+
+    /// <summary>
+    /// The cascade: an open (Ongoing, In review) descendant of <paramref name="ancestor"/>
+    /// is canceled with it, remembering its state. Anything already closed is left alone.
+    /// </summary>
+    public void CancelWithAncestor(Assignment ancestor, DateTime nowUtc)
+    {
+        if (State is not (State.Ongoing or State.InReview))
+            return;
+
+        Raise(new AssignmentCanceledByAncestor(Id, State, ancestor.Id, ancestor.Code, ancestor.Name));
+        RaiseOnParent(State, State.Canceled);
+        StateBeforeAncestorCancel = State;
+        CanceledByAncestorId = ancestor.Id;
+        ChangeState(State.Canceled, nowUtc);
+    }
+
+    /// <summary>Reopening <paramref name="ancestor"/> restores what its cancel canceled, and only that.</summary>
+    public void RestoreWithAncestor(Assignment ancestor)
+    {
+        if (CanceledByAncestorId != ancestor.Id || State != State.Canceled)
+            return;
+
+        var restored = StateBeforeAncestorCancel ?? State.Ongoing;
+        Raise(new AssignmentRestoredWithAncestor(Id, restored, ancestor.Id, ancestor.Code, ancestor.Name));
+        RaiseOnParent(State, restored);
+        CanceledByAncestorId = null;
+        StateBeforeAncestorCancel = null;
+        ChangeState(restored, null);
+    }
+
     public void Approve(DateTime completedAtUtc)
     {
         Raise(new AssignmentStateChanged(Id, State, State.Completed, IsSystemGenerated: false));
+        RaiseOnParent(State, State.Completed);
         State = State.Completed;
         DateClosed = completedAtUtc;
     }
@@ -241,12 +331,58 @@ public class Assignment : IHasDomainEvents, IAuditable
         DateClosed = null;
     }
 
+    /// <summary>
+    /// The parent's record of a sub-task being completed, canceled or reopened. Sending
+    /// for review or returning it is the child's own business, not the parent's.
+    /// </summary>
+    private void RaiseOnParent(State oldState, State newState)
+    {
+        if (ParentId is not int parentId)
+            return;
+
+        AssignmentChangeEvent? e = newState switch
+        {
+            State.Completed => new SubAssignmentCompleted(parentId, Code, Name),
+            State.Canceled => new SubAssignmentCanceled(parentId, Code, Name),
+            State.Ongoing or State.InReview when oldState is State.Completed or State.Canceled
+                => new SubAssignmentReopened(parentId, Code, Name),
+            _ => null,
+        };
+        if (e is not null)
+            Raise(e);
+    }
+
     public void MarkTransferred() => IsTransfered = true;
     public void SetTransferredFrom(int assignmentId) => TransferedFromId = assignmentId;
 
     public void SoftDelete(DateTime whenUtc) => DeletedAtUtc ??= whenUtc;
 
     public void Restore() => DeletedAtUtc = null;
+
+    /// <summary>
+    /// Walls this assignment and its whole subtree off from everyone who is not involved in it,
+    /// involved in an ancestor, a department admin, or a super-admin. Idempotent.
+    /// </summary>
+    public void Lock(Guid byGuid, DateTime whenUtc)
+    {
+        if (LockedAtUtc is not null)
+            return;
+
+        Raise(new AssignmentLocked(Id, byGuid, whenUtc));
+        LockedAtUtc = whenUtc;
+        LockedByGuid = byGuid;
+    }
+
+    /// <summary>Returns the subtree to the open department-wide default. Idempotent.</summary>
+    public void Unlock(Guid byGuid, DateTime whenUtc)
+    {
+        if (LockedAtUtc is null)
+            return;
+
+        Raise(new AssignmentUnlocked(Id, byGuid, whenUtc, LockedAtUtc.Value));
+        LockedAtUtc = null;
+        LockedByGuid = null;
+    }
 
     private readonly List<IDomainEvent> _domainEvents = [];
 

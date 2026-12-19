@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Autocomplete, TextField } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
-import { peopleApi } from '../api/clients/lookups';
 import type { PersonRef } from '../api/contracts';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { peopleSearchEmptyText, usePeopleSearch } from '../hooks/usePeopleSearch';
 
 
 export function PersonPicker({
@@ -12,41 +11,44 @@ export function PersonPicker({
   onChange,
   excluded = [],
   helperText,
+  required = false,
+  error,
+  id,
 }: {
   label: string;
   value: PersonRef[];
   onChange: (people: PersonRef[]) => void;
-  
+
   excluded?: PersonRef[];
   helperText?: string;
+  required?: boolean;
+  /** An inline error, shown instead of the helper text. */
+  error?: string | null;
+  id?: string;
 }) {
   const [input, setInput] = useState('');
   const query = useDebouncedValue(input, 300);
 
-  const options = useQuery({
-    queryKey: ['people', 'search', query],
-    queryFn: () => peopleApi.search(query),
-    enabled: query.trim().length >= 2,
-    staleTime: 60_000,
-  });
+  const options = usePeopleSearch(query);
 
   const excludedGuids = new Set([...value, ...excluded].map((p) => p.guid));
 
   return (
     <Autocomplete
       multiple
-      size="small"
       value={value}
       onChange={(_, people) => onChange(people)}
       inputValue={input}
       onInputChange={(_, newInput) => setInput(newInput)}
       options={(options.data ?? []).filter((p) => !excludedGuids.has(p.guid))}
-      filterOptions={(x) => x} 
+      filterOptions={(x) => x}
       getOptionLabel={(person) => person.displayName}
       isOptionEqualToValue={(a, b) => a.guid === b.guid}
       loading={options.isFetching}
-      noOptionsText={query.trim().length < 2 ? 'Zadejte alespoň 2 znaky' : 'Nikdo nenalezen'}
-      renderInput={(params) => <TextField {...params} label={label} helperText={helperText} />}
+      noOptionsText={peopleSearchEmptyText(query, options)}
+      renderInput={(params) => (
+        <TextField {...params} id={id} label={label} required={required} error={!!error} helperText={error ?? helperText} />
+      )}
     />
   );
 }

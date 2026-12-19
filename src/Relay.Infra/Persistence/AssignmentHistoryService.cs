@@ -10,6 +10,7 @@ public sealed class AssignmentHistoryService(RelayContext db) : IAssignmentHisto
 {
     public async Task<IReadOnlyList<AssignmentChangeLogEntry>> GetChangeLogAsync(
         int assignmentId, DateTime? sinceUtc = null, int? maxCorrelations = null,
+        IReadOnlyCollection<AssignmentChangeKind>? excludeKinds = null,
         CancellationToken cancellationToken = default)
     {
         var query = db.Set<AssignmentChangeLogEntry>()
@@ -18,6 +19,9 @@ public sealed class AssignmentHistoryService(RelayContext db) : IAssignmentHisto
 
         if (sinceUtc is not null)
             query = query.Where(e => e.OccurredAtUtc >= sinceUtc);
+
+        if (excludeKinds is { Count: > 0 })
+            query = query.Where(e => !excludeKinds.Contains(e.Kind));
 
         if (maxCorrelations is not null)
         {

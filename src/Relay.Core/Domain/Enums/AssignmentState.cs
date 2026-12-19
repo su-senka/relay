@@ -8,7 +8,7 @@ public enum AssignmentState
     Ongoing,
     [Display(Name = "Completed")]
     Completed,
-    [Display(Name = "Cancelled")]
+    [Display(Name = "Canceled")]
     Canceled,
 
     [Display(Name = "In review")]

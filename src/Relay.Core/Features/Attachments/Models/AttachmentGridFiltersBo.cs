@@ -5,8 +5,9 @@ namespace Relay.Core.Features.Attachments.Models;
 
 public class AttachmentGridFiltersBo
 {
+    /// <summary>Null = every department; only super-admins may ask for that.</summary>
     [JsonPropertyName("departmentId")]
-    public int DepartmentId { get; set; }
+    public int? DepartmentId { get; set; }
 
     [JsonPropertyName("year")]
     public int Year { get; set; }
@@ -43,4 +44,10 @@ public class AttachmentGridFiltersBo
 
     [JsonPropertyName("addedBy")]
     public Guid? AddedBy { get; set; }
+
+    [JsonPropertyName("state")]
+    public AttachmentStateFilter State { get; set; } = AttachmentStateFilter.Active;
+
+    [JsonPropertyName("sort")]
+    public AttachmentSort Sort { get; set; } = AttachmentSort.DateInsertedDesc;
 }

@@ -2,7 +2,7 @@ namespace Relay.Core.Features.Attachments;
 
 public static class AttachmentInlineEditPolicy
 {
-    public const string UnsupportedInlineEditMessage = "Tento typ souboru nepodporuje inline editaci. Soubor si stahnete a upravte lokalne.";
+    public const string UnsupportedInlineEditMessage = "This file type can't be edited online. Download it and edit it locally.";
 
     private static readonly HashSet<string> InlineEditableExtensions =
         new(StringComparer.OrdinalIgnoreCase)

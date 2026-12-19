@@ -1,19 +1,28 @@
+using Microsoft.Extensions.Options;
+using Relay.Core.Common.Calendar;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Relay.Core.Common.Security;
+using Relay.Core.Features.Assignments.Commands.InlineEdit;
 using System.Reflection;
 using FluentValidation;
 using Relay.Core.Common.Messaging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Relay.Core.Common.Behaviors;
+using Relay.Core.Features.Assignments;
 using Relay.Core.Features.Assignments.Authorization;
 using Relay.Core.Features.Assignments.Domain;
-using Relay.Core.Features.Sections.Mapping;
+using Relay.Core.Features.Assignments.Helpers;
 using Relay.Core.Features.Attachments;
+using Relay.Core.Features.Sections.Mapping;
 using Relay.Core.Features.Comments.Idempotency;
 using Relay.Core.Features.Comments.Mapping;
 using Relay.Core.Features.Notifications;
 using Relay.Core.Features.Notifications.Configuration;
 using Relay.Core.Features.Persons.Mapping;
+using Relay.Core.Features.Persons.Overview;
 using Relay.Core.Features.Profile;
+using Relay.Core.Features.Teams;
 using Relay.Core.Features.Departments.Authorization;
 using Relay.Core.Features.Departments.Mapping;
 
@@ -23,8 +32,25 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<EmailNotificationOptions>(
-            configuration.GetSection(EmailNotificationOptions.SectionName));
+        services
+            .AddOptions<EmailNotificationOptions>()
+            .Bind(configuration.GetSection(EmailNotificationOptions.SectionName))
+            .PostConfigure(o =>
+            {
+                // Mail links point at the app's own address unless a dedicated one is set.
+                if (string.IsNullOrWhiteSpace(o.BaseUrl))
+                    o.BaseUrl = configuration["ApplicationAddress"] ?? string.Empty;
+            });
+
+        services
+            .AddOptions<CalendarOptions>()
+            .Bind(configuration.GetSection(CalendarOptions.SectionName))
+            .Validate(o => HolidaySets.IsKnown(o.Holidays),
+                $"Calendar:Holidays must be one of: {string.Join(", ", HolidaySets.Names)}.")
+            .Validate(o => TimeZoneInfo.TryFindSystemTimeZoneById(o.TimeZone, out _),
+                "Calendar:TimeZone is not a known time zone id (for example UTC or Europe/Prague).")
+            .ValidateOnStart();
+        services.AddSingleton<IWorkingCalendar>(sp => new WorkingCalendar(sp.GetRequiredService<IOptions<CalendarOptions>>().Value));
 
         services
             .AddOptions<ProfilePhotoOptions>()
@@ -48,9 +74,28 @@ public static class ServiceCollectionExtensions
             typeof(IPipelineBehavior<,>),
             typeof(AuthorizationBehavior<,>));
 
+        services.AddTransient(
+            typeof(IPipelineBehavior<,>),
+            typeof(TeamFilterAccessBehavior<,>));
+
         services.AddScoped<IAssignmentDomainService, AssignmentDomainService>();
+        services.AddScoped<InlineEditSession>();
+        services.AddScoped<IRichRefNormalizer, RichRefNormalizer>();
+        services.AddScoped<Relay.Core.Features.Refs.IRefScope, Relay.Core.Features.Refs.RefScope>();
+        services.AddScoped<Relay.Core.Features.Mentions.MentionOutcome>();
+        services.AddScoped<Relay.Core.Features.Mentions.IMentionService, Relay.Core.Features.Mentions.MentionService>();
+        services.AddScoped<Relay.Core.Features.Mentions.IMentionPreferences, Relay.Core.Features.Mentions.MentionPreferences>();
+        services.AddScoped<ChildOwnerSelector>();
         services.AddScoped<IAssignmentAuthorizationService, AssignmentAuthorizationService>();
+
+        // Scoped: it memoises the per-request lock and involvement fetch, so every read in one
+        // request shares the same two queries.
+        services.AddScoped<IAssignmentVisibilityResolver, AssignmentVisibilityResolver>();
         services.AddScoped<IDepartmentAuthorizationService, DepartmentAuthorizationService>();
+        services.AddScoped<ITeamAccess, TeamAccess>();
+        services.AddScoped<IPersonOverviewService, PersonOverviewService>();
+        // Today's date for the reminders comes from here, so tests can fix the clock.
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IEmailNotificationService, EmailNotificationService>();
         services.AddScoped<AttachmentStorageAuditJob>();
         services.AddSingleton<ICommentIdempotency, CommentIdempotency>();

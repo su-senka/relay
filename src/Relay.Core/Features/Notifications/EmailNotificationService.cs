@@ -1,5 +1,5 @@
+using Relay.Core.Common.Calendar;
 using System.Reflection;
-using System.Text.Json;
 using Hangfire;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Relay.Core.Common.Extensions;
 using Relay.Core.Common.Jobs;
 using Relay.Core.Contracts.Email;
+using Relay.Core.Contracts.Notifications;
 using Relay.Core.Contracts.People;
 using Relay.Core.Contracts.Persistence;
 using Relay.Core.Domain.Entities;
@@ -21,7 +22,12 @@ using Scriban.Runtime;
 
 namespace Relay.Core.Features.Notifications;
 
-public class EmailNotificationService(
+/// <summary>
+/// Every notice about a task, in mail and in-app. One file per kind of event (<c>EmailNotificationService.*.cs</c>);
+/// this one holds what they share: who gets it (<see cref="Recipients"/>), and one send path that writes the in-app
+/// notices and enqueues the mail for the same people (notification audit 2026-12).
+/// </summary>
+public partial class EmailNotificationService(
     IUnitOfWork unitOfWork,
     IPeopleDirectory directory,
     IPersonsMapper personsMapper,
@@ -30,20 +36,68 @@ public class EmailNotificationService(
     ICurrentDispatchContext dispatchContext,
     IConfiguration config,
     ILogger<EmailNotificationService> logger,
-    IOptions<EmailNotificationOptions> options)
+    IOptions<EmailNotificationOptions> options,
+    INotificationSwitchesStore? switches = null,
+    TimeProvider? time = null,
+    IWorkingCalendar? calendar = null)
     : IEmailNotificationService, IAssignmentEditedNotifier
 {
     private readonly EmailNotificationOptions _options = options.Value;
+    private const string LayoutName = "_Layout";
     private readonly Dictionary<string, Template> _templateCache = new();
 
-    private static readonly JsonSerializerOptions OutboxJsonOptions = new(JsonSerializerDefaults.Web);
+    /// <summary>"TT2026 Task: 1000 26 001 - {what}", the subject and the in-app message of every task notice.</summary>
+    private static string Subject(Assignment assignment, string what)
+        => $"Relay task {assignment.Code.SeparateCodeForView()} - {what}";
 
-    private async Task AddInAppNotificationsAsync(
+    /// <summary>
+    /// One notice to <paramref name="people"/>: the in-app notices and the mail rendered from
+    /// <paramref name="template"/>. Nothing for nobody; nothing again for a retried dispatch (DATA-02). The
+    /// addresses and the body are ready before the in-app notices are written: a failure on the way leaves
+    /// nothing behind, so the retry sends both.
+    /// </summary>
+    private async Task SendAsync(
+        IReadOnlyCollection<Guid> people, NotificationType type, string subject, int assignmentId,
+        string template, object model, CancellationToken cancellationToken)
+    {
+        if (people.Count == 0)
+            return;
+
+        var mails = await MailsOfAsync(people);
+        var htmlBody = mails.Count > 0 ? await RenderTemplateAsync(template, model) : string.Empty;
+
+        if (await AddInAppNotificationsAsync(people, type, subject, assignmentId) || mails.Count == 0)
+            return;
+
+        backgroundJobClient.Enqueue(() => emailService.SendEmailAsync(subject, htmlBody, mails, cancellationToken));
+        logger.LogInformation("Enqueued {Template} notification on assignment {AssignmentId} to {RecipientCount} recipients",
+            template, assignmentId, mails.Count);
+    }
+
+    /// <summary>Their addresses, without blanks and duplicates.</summary>
+    private async Task<List<string>> MailsOfAsync(IEnumerable<Guid> people)
+    {
+        var mails = new List<string>();
+        foreach (var guid in people)
+        {
+            var mail = (await MapPersonBo(guid)).Email;
+            if (!string.IsNullOrWhiteSpace(mail) && !mails.Contains(mail))
+                mails.Add(mail);
+        }
+
+        return mails;
+    }
+
+    /// <summary>
+    /// Adds the in-app notices. Returns true when this dispatch was already done (every recipient already has
+    /// the notice for the dispatch key: a job or outbox retry); callers then do not enqueue the mail again (DATA-02).
+    /// </summary>
+    private async Task<bool> AddInAppNotificationsAsync(
         IEnumerable<Guid> userIds, NotificationType type, string message, int? assignmentId)
     {
         var recipientIds = userIds.Distinct().ToList();
         if (recipientIds.Count == 0)
-            return;
+            return false;
 
         var now = DateTime.UtcNow;
         var notifications = recipientIds.Select(userId => new Notification
@@ -59,187 +113,83 @@ public class EmailNotificationService(
             ? $"{dispatchId}:{(int)type}:{assignmentId?.ToString() ?? "-"}"
             : null;
 
-        var title = PushTitleFor(type);
-        Dictionary<string, string>? data = assignmentId is { } id
-            ? new Dictionary<string, string> { ["assignmentId"] = id.ToString() }
-            : null;
-
-        var newlyNotified = await unitOfWork.NotificationRepository.TryAddForDispatchAsync(
-            dispatchKey,
-            notifications,
-            recipients => (
-                PushDispatchMessage.MessageType,
-                JsonSerializer.Serialize(new PushDispatchMessage(recipients, title, message, data), OutboxJsonOptions)));
+        var newlyNotified = await unitOfWork.NotificationRepository.TryAddForDispatchAsync(dispatchKey, notifications);
 
         if (dispatchKey is not null && newlyNotified.Count == 0)
         {
             logger.LogInformation(
-                "Skipping duplicate notification dispatch {DispatchKey} ({NotificationType}, assignment {AssignmentId}) — job/outbox retry",
+                "Skipping duplicate notification dispatch {DispatchKey} ({NotificationType}, assignment {AssignmentId}), mail not enqueued again — job/outbox retry",
                 dispatchKey, type, assignmentId);
+            return true;
         }
-    }
 
-    private static string PushTitleFor(NotificationType type) => type switch
-    {
-        NotificationType.AssignmentCreated => "New assignment",
-        NotificationType.CommentAdded => "New comment",
-        NotificationType.AttachmentAdded => "New attachment",
-        NotificationType.AssignmentEdited => "Assignment updated",
-        NotificationType.PersonAdded => "Added to an assignment",
-        NotificationType.PersonRemoved => "Removed from an assignment",
-        NotificationType.AssignmentCompleted => "Assignment completed",
-        NotificationType.AssignmentDue => "Assignment due soon",
-        NotificationType.AssignmentInReview => "Awaiting your review",
-        NotificationType.AssignmentShared => "Assignment shared with your department",
-        NotificationType.AssignmentUnshared => "Assignment no longer shared",
-        _ => AppInfo.Name,
-    };
-
-    public async Task NotifyAsync(
-        AssignmentEditedNotification n,
-        CancellationToken cancellationToken = default)
-    {
-        var assignment = await unitOfWork.AssignmentRepository
-            .GetByIdWithIncludesAsync(n.AssignmentId);
-
-        await SendMainEditNotification(assignment, n.ActorGuid, cancellationToken);
-
-        foreach (var added in n.AddedPeople)
-            await SendPersonAddedNotification(
-                assignment, added.PersonGuid, added.Relationship, cancellationToken);
-
-        foreach (var removed in n.RemovedPeople)
-            await SendPersonRemovedNotification(
-                assignment, removed.PersonGuid, removed.Relationship, cancellationToken);
-
-        if (n.Completed)
-            await SendCompletionNotifications(assignment, n.ActorGuid, cancellationToken);
-    }
-
-    public async Task NotifyAssignmentCreatedAsync(int assignmentId, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var assignment = await unitOfWork.AssignmentRepository.GetByIdWithIncludesAsync(assignmentId);
-
-            var recipients = new HashSet<string>();
-            var recipientGuids = new HashSet<Guid>();
-
-            var solvers = await MapPeopleBo(assignment.AssignmentPeople.Where(x => x.Relationship == Relationship.Solver).ToList());
-            recipients.UnionWith(solvers.Select(s => s.Email));
-
-            var coworkers = await MapPeopleBo(assignment.AssignmentPeople.Where(x => x.Relationship == Relationship.Coworker).ToList());
-            recipients.UnionWith(coworkers.Select(c => c.Email));
-
-            var informed = await MapPeopleBo(assignment.AssignmentPeople.Where(x => x.Relationship == Relationship.Informed).ToList());
-            recipients.UnionWith(informed.Select(i => i.Email));
-
-            recipientGuids.UnionWith(assignment.AssignmentPeople
-                .Where(x => x.Relationship is Relationship.Solver or Relationship.Coworker or Relationship.Informed)
-                .Select(x => x.PersonGuid));
-
-            var responsiblePerson = await MapPersonBo(assignment.ResponsibleGuid);
-            recipients.Add(responsiblePerson.Email);
-            recipientGuids.Add(assignment.ResponsibleGuid);
-
-            var creator = await MapPersonBo(assignment.CreatedByGuid);
-            recipients.Add(creator.Email);
-            recipientGuids.Add(assignment.CreatedByGuid);
-
-            if (assignment.Level <= _options.AdminInformedUpToLevel)
-            {
-                var admins = assignment.AssignmentDepartments.Select(x => x.Department).SelectMany(x => x.Admins).ToList();
-                var adminPeople = await Task.WhenAll(admins.Select(a => MapPersonBo(a.GUID)));
-                recipients.UnionWith(adminPeople.Select(a => a.Email));
-                recipientGuids.UnionWith(admins.Select(a => a.GUID));
-            }
-
-            var emailData = await BuildAssignmentCreatedEmailDataAsync(assignment, solvers, coworkers, informed);
-
-            var htmlBody = await RenderTemplateAsync("AssignmentCreated", emailData);
-
-            var subject = assignment.ParentId == null
-                ? $"{AppInfo.Name}: {assignment.Code.SeparateCodeForView()} - Top-level assignment created"
-                : $"{AppInfo.Name}: {assignment.Code.SeparateCodeForView()} - Assignment created";
-
-            await AddInAppNotificationsAsync(recipientGuids, NotificationType.AssignmentCreated, subject, assignment.Id);
-
-            var recipientList = recipients.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().ToList();
-            if (recipientList.Any())
-            {
-                backgroundJobClient.Enqueue(() =>
-                    emailService.SendEmailAsync(subject, htmlBody, recipientList, cancellationToken));
-
-                logger.LogInformation(
-                    "Enqueued AssignmentCreated notification for assignment {AssignmentId} to {RecipientCount} recipients",
-                    assignmentId, recipientList.Count);
-            }
-            else
-            {
-                logger.LogWarning("No valid recipients found for assignment {AssignmentId}", assignmentId);
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to send AssignmentCreated notification for assignment {AssignmentId}", assignmentId);
-            throw;
-        }
-    }
-
-    private async Task<AssignmentCreatedEmailData> BuildAssignmentCreatedEmailDataAsync(
-        Assignment assignment,
-        List<PersonDto> solvers,
-        List<PersonDto> coworkers,
-        List<PersonDto> informed)
-    {
-        var author = await MapPersonBo(assignment.CreatedByGuid);
-        var detailUri = BuildDetailUri(assignment.Id);
-
-        var responsiblePerson = await MapPersonBo(assignment.ResponsibleGuid);
-        var managerOwnerString = responsiblePerson.DisplayName;
-
-        var departmentCodes = assignment.AssignmentDepartments.Select(x => x.Department.Code).ToList();
-        var departmentText = GetDepartmentText(departmentCodes);
-
-        return new AssignmentCreatedEmailData
-        {
-            ParentId = assignment.ParentId,
-            Year = assignment.Year,
-            AuthorName = author.DisplayName,
-            AssignmentUri = detailUri,
-            AssignmentCode = assignment.Code.SeparateCodeForView(),
-            AssignmentName = assignment.Name,
-            Description = assignment.Description,
-            ManagerOwnerString = managerOwnerString,
-            SolverNames = solvers.Select(s => s.DisplayName).ToList(),
-            CoworkerNames = coworkers.Select(c => c.DisplayName).ToList(),
-            InformedNames = informed.Select(i => i.DisplayName).ToList(),
-            DepartmentCodes = departmentCodes,
-            DepartmentText = departmentText
-        };
+        return false;
     }
 
     private string BuildDetailUri(int assignmentId)
     {
-        return $"https://{_options.BaseUrl}/assignments/{assignmentId}";
+        var url = EmailLinks.AssignmentUrl(_options.BaseUrl, assignmentId);
+        if (url.Length == 0)
+            logger.LogWarning("Neither EmailNotifications:BaseUrl nor ApplicationAddress is set: mail links will be empty");
+
+        return url;
     }
 
-    private string GetDepartmentText(List<int> departmentCodes)
-    {
-        if (departmentCodes.Count == 1)
-            return $"department {departmentCodes.First()}";
+    private AssignmentEditedEmailData BuildMinimalEditEmailData(Assignment assignment, string authorName, string note = "") =>
+        new()
+        {
+            Year = assignment.Year,
+            AssignmentUri = BuildDetailUri(assignment.Id),
+            AssignmentCode = assignment.Code.SeparateCodeForView(),
+            AssignmentName = assignment.Name,
+            AuthorName = authorName,
+            Note = note,
+            PropertyChanges = [],
+        };
 
-        return $"departments {string.Join(", ", departmentCodes)}";
+    // The address stored from sign-in wins over LDAP; names still come from LDAP. Looked up once per person per
+    // service instance. MapPersonBo runs inside Task.WhenAll and the DbContext is not thread-safe, hence the gate.
+    private readonly Dictionary<Guid, string?> _storedEmails = new();
+    private readonly SemaphoreSlim _storedEmailGate = new(1, 1);
+
+    private async Task<string?> StoredEmailAsync(Guid guid)
+    {
+        await _storedEmailGate.WaitAsync();
+        try
+        {
+            if (!_storedEmails.TryGetValue(guid, out var email))
+            {
+                email = await unitOfWork.PeopleRepository.GetEmailAsync(guid);
+                _storedEmails[guid] = email;
+            }
+
+            return string.IsNullOrWhiteSpace(email) ? null : email;
+        }
+        finally
+        {
+            _storedEmailGate.Release();
+        }
     }
 
     private async Task<PersonDto> MapPersonBo(Guid guid)
     {
         var person = await directory.GetPersonAsync(guid);
-        return personsMapper.ToPersonDto(person);
+        var dto = personsMapper.ToPersonDto(person);
+
+        var stored = await StoredEmailAsync(guid);
+        if (stored is null)
+            return dto;
+
+        return new PersonDto
+        {
+            DisplayName = dto.DisplayName,
+            Guid = dto.Guid,
+            Username = dto.Username,
+            Email = stored,
+        };
     }
 
-    private async Task<List<PersonDto>> MapPeopleBo(
-        List<AssignmentPerson> assignmentPeople)
+    private async Task<List<PersonDto>> MapPeopleBo(List<AssignmentPerson> assignmentPeople)
     {
         var people = await Task.WhenAll(assignmentPeople.Select(ap => MapPersonBo(ap.PersonGuid)));
         return people.ToList();
@@ -258,12 +208,16 @@ public class EmailNotificationService(
 
             var scriptObject = new ScriptObject();
             scriptObject.Import(model, renamer: StandardMemberRenamer.Rename);
+            scriptObject.Import("rich", new Func<string?, string>(EmailHtml.Rich));
 
             var context = new TemplateContext { MemberRenamer = StandardMemberRenamer.Rename };
             context.PushGlobal(scriptObject);
 
-            var result = await template.RenderAsync(context);
-            return result;
+            var body = await template.RenderAsync(context);
+
+            // Every mail goes out in the same frame; the body only supplies its own content.
+            scriptObject.SetValue("content", body, true);
+            return EmailHtml.Inline(await LayoutTemplate().RenderAsync(context));
         }
         catch (Exception ex)
         {
@@ -272,7 +226,18 @@ public class EmailNotificationService(
         }
     }
 
-    private async Task<string> LoadTemplateContentAsync(string templateName)
+    private Template LayoutTemplate()
+    {
+        if (!_templateCache.TryGetValue(LayoutName, out var layout))
+        {
+            layout = Template.Parse(LoadTemplateContentAsync(LayoutName).GetAwaiter().GetResult());
+            _templateCache[LayoutName] = layout;
+        }
+
+        return layout;
+    }
+
+    private static async Task<string> LoadTemplateContentAsync(string templateName)
     {
         var assembly = Assembly.GetExecutingAssembly();
         var resourceName = $"{assembly.GetName().Name}.Features.Notifications.Templates.{templateName}.sbn";
@@ -282,519 +247,5 @@ public class EmailNotificationService(
 
         using var reader = new StreamReader(stream);
         return await reader.ReadToEndAsync();
-    }
-
-    private static string ToSnakeCase(string input)
-    {
-        if (string.IsNullOrEmpty(input))
-            return input;
-
-        var result = new System.Text.StringBuilder();
-        result.Append(char.ToLowerInvariant(input[0]));
-
-        for (int i = 1; i < input.Length; i++)
-        {
-            if (char.IsUpper(input[i]))
-            {
-                result.Append('_');
-                result.Append(char.ToLowerInvariant(input[i]));
-            }
-            else
-            {
-                result.Append(input[i]);
-            }
-        }
-
-        return result.ToString();
-    }
-
-    private async Task SendMainEditNotification(
-        Assignment assignment, Guid actorGuid, CancellationToken cancellationToken)
-    {
-        var actor = await MapPersonBo(actorGuid);
-        var emailData = BuildMinimalEditEmailData(assignment, actor.DisplayName);
-
-        var recipients = new HashSet<string>();
-        var currentPeople = await Task.WhenAll(
-            assignment.AssignmentPeople.Select(ap => MapPersonBo(ap.PersonGuid)));
-
-        foreach (var person in currentPeople)
-        {
-            if (!Guid.TryParse(person.Guid, out var personGuid) || personGuid != actorGuid)
-                recipients.Add(person.Email);
-        }
-
-        if (!recipients.Any())
-            return;
-
-        var htmlBody = await RenderTemplateAsync("AssignmentEditInfo", emailData);
-        var subject = $"{AppInfo.Name}: {assignment.Code.SeparateCodeForView()} - Updated";
-
-        var recipientGuids = assignment.AssignmentPeople
-            .Select(ap => ap.PersonGuid)
-            .Where(guid => guid != actorGuid);
-        await AddInAppNotificationsAsync(recipientGuids, NotificationType.AssignmentEdited, subject, assignment.Id);
-
-        var recipientList = recipients.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().ToList();
-        backgroundJobClient.Enqueue(() =>
-            emailService.SendEmailAsync(subject, htmlBody, recipientList, cancellationToken));
-    }
-
-    private async Task SendPersonAddedNotification(
-        Assignment assignment, Guid personGuid, Relationship relationship, CancellationToken cancellationToken)
-    {
-        var emailData = BuildMinimalEditEmailData(assignment, string.Empty);
-        emailData.RelationshipType = MapRelationshipType(assignment, relationship);
-
-        var htmlBody = await RenderTemplateAsync("PersonAddedToAssignment", emailData);
-        var subject = $"{AppInfo.Name}: {assignment.Code.SeparateCodeForView()} - Added to the assignment";
-
-        await AddInAppNotificationsAsync([personGuid], NotificationType.PersonAdded, subject, assignment.Id);
-
-        var person = await MapPersonBo(personGuid);
-        if (!string.IsNullOrWhiteSpace(person.Email))
-        {
-            var mailList = new List<string> { person.Email };
-            backgroundJobClient.Enqueue(() =>
-                emailService.SendEmailAsync(subject, htmlBody, mailList, cancellationToken));
-        }
-    }
-
-    private async Task SendPersonRemovedNotification(
-        Assignment assignment, Guid personGuid, Relationship relationship, CancellationToken cancellationToken)
-    {
-        var emailData = BuildMinimalEditEmailData(assignment, string.Empty);
-        emailData.RelationshipType = MapRelationshipType(assignment, relationship);
-
-        var htmlBody = await RenderTemplateAsync("PersonRemovedFromAssignment", emailData);
-        var subject = $"{AppInfo.Name}: {assignment.Code.SeparateCodeForView()} - Removed from the assignment";
-
-        await AddInAppNotificationsAsync([personGuid], NotificationType.PersonRemoved, subject, assignment.Id);
-
-        var person = await MapPersonBo(personGuid);
-        if (!string.IsNullOrWhiteSpace(person.Email))
-        {
-            var mailList = new List<string> { person.Email };
-            backgroundJobClient.Enqueue(() =>
-                emailService.SendEmailAsync(subject, htmlBody, mailList, cancellationToken));
-        }
-    }
-
-    private async Task SendCompletionNotifications(
-        Assignment assignment, Guid actorGuid, CancellationToken cancellationToken)
-    {
-        var actor = await MapPersonBo(actorGuid);
-        var emailData = BuildMinimalEditEmailData(assignment, actor.DisplayName);
-
-        var recipients = new HashSet<string>();
-        var allPeople = await Task.WhenAll(
-            assignment.AssignmentPeople.Select(ap => MapPersonBo(ap.PersonGuid)));
-        recipients.UnionWith(allPeople.Select(p => p.Email));
-        recipients.Add(actor.Email);
-
-        var htmlBody = await RenderTemplateAsync("AssignmentCompleted", emailData);
-        var subject = $"{AppInfo.Name}: {assignment.Code.SeparateCodeForView()} - Completed";
-
-        var recipientGuids = assignment.AssignmentPeople.Select(ap => ap.PersonGuid).Append(actorGuid);
-        await AddInAppNotificationsAsync(recipientGuids, NotificationType.AssignmentCompleted, subject, assignment.Id);
-
-        var recipientList = recipients.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().ToList();
-        if (recipientList.Any())
-        {
-            backgroundJobClient.Enqueue(() =>
-                emailService.SendEmailAsync(subject, htmlBody, recipientList, cancellationToken));
-        }
-
-        if (assignment.ParentId != null)
-        {
-            var parent = await unitOfWork.AssignmentRepository.GetByIdWithIncludesAsync((int)assignment.ParentId);
-            emailData.Parent = new ParentAssignmentInfo
-            {
-                Year = parent.Year,
-                AssignmentCode = parent.Code.SeparateCodeForView(),
-                AssignmentName = parent.Name,
-                AssignmentUri = BuildDetailUri(parent.Id)
-            };
-
-            var parentPeople = await Task.WhenAll(
-                parent.AssignmentPeople.Select(ap => MapPersonBo(ap.PersonGuid)));
-            var parentRecipients = parentPeople.Select(p => p.Email)
-                .Where(r => !string.IsNullOrWhiteSpace(r))
-                .Distinct()
-                .ToList();
-
-            var parentSubject = $"{AppInfo.Name}: {parent.Code.SeparateCodeForView()} - Sub-assignment completed";
-            var parentGuids = parent.AssignmentPeople.Select(ap => ap.PersonGuid);
-            await AddInAppNotificationsAsync(parentGuids, NotificationType.AssignmentCompleted, parentSubject, parent.Id);
-
-            if (parentRecipients.Any())
-            {
-                var parentHtmlBody = await RenderTemplateAsync("AssignmentChildCompleted", emailData);
-                backgroundJobClient.Enqueue(() =>
-                    emailService.SendEmailAsync(parentSubject, parentHtmlBody, parentRecipients, cancellationToken));
-            }
-        }
-    }
-
-    private AssignmentEditedEmailData BuildMinimalEditEmailData(Assignment assignment, string authorName) =>
-        new()
-        {
-            Year = assignment.Year,
-            AssignmentUri = BuildDetailUri(assignment.Id),
-            AssignmentCode = assignment.Code.SeparateCodeForView(),
-            AssignmentName = assignment.Name,
-            AuthorName = authorName,
-            Note = string.Empty,
-            PropertyChanges = [],
-        };
-
-    private static string MapRelationshipType(Assignment assignment, Relationship relationship) =>
-        relationship switch
-        {
-            Relationship.Solver => assignment.ParentId == null ? "responsible" : "solver",
-            Relationship.Coworker => "coworker",
-            Relationship.Informed => "informed",
-            _ => "none",
-        };
-
-    public async Task NotifyAssignmentsDueAsync(CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var daysBefore = config.GetDaysBeforeDueNotificationSettings();
-            if (daysBefore == null)
-            {
-                logger.LogError("Failed retrieving DaysBeforeDue from configuration");
-                return;
-            }
-
-            await foreach (var assignment in unitOfWork.AssignmentRepository.GetDueAssignmentsAsync(daysBefore).WithCancellation(cancellationToken))
-            {
-                await NotifySingleAssignmentDueAsync(assignment, cancellationToken);
-            }
-
-            logger.LogInformation("Completed NotifyAssignmentsDue job");
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to send due date notifications");
-            throw;
-        }
-    }
-
-    private async Task NotifySingleAssignmentDueAsync(
-        Assignment assignment,
-        CancellationToken cancellationToken)
-    {
-        var daysBeforeDue = Math.Abs((DateTime.Today - assignment.DateOfExpectedCompletion).Days);
-        var emailData = new AssignmentDueEmailData
-        {
-            AssignmentUri = BuildDetailUri(assignment.Id),
-            DayBeforeDue = daysBeforeDue,
-            Name = assignment.Name,
-            Code = assignment.Code.SeparateCodeForView(),
-            DateOfExpectedCompletion = assignment.DateOfExpectedCompletion.ToCustomFormat()
-        };
-
-        var recipients = new List<string>();
-        var allPeople = await Task.WhenAll(
-            assignment.AssignmentPeople.Select(ap => MapPersonBo(ap.PersonGuid)));
-        recipients.AddRange(allPeople.Select(p => p.Email));
-
-        if (!recipients.Any())
-            return;
-
-        var htmlBody = await RenderTemplateAsync("AssignmentDueDate", emailData);
-
-        var subject = $"{AppInfo.Name}: deadline approaching";
-        var message = $"{AppInfo.Name}: {assignment.Code.SeparateCodeForView()} - Deadline approaching";
-
-        var recipientGuids = assignment.AssignmentPeople.Select(ap => ap.PersonGuid);
-        await AddInAppNotificationsAsync(recipientGuids, NotificationType.AssignmentDue, message, assignment.Id);
-
-        var recipientList = recipients.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().ToList();
-        if (recipientList.Any())
-        {
-            backgroundJobClient.Enqueue(() =>
-                emailService.SendEmailAsync(subject, htmlBody, recipientList, cancellationToken));
-        }
-    }
-
-    public async Task NotifyAttachmentAddedAsync(int assignmentId, string fileName, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var attachment = await unitOfWork.AttachmentsRepository
-                .GetByAssignmentAndNameAsync(assignmentId, fileName, cancellationToken);
-            if (attachment is null)
-            {
-                logger.LogInformation(
-                    "Skipping AttachmentAdded notification — attachment '{FileName}' on assignment {AssignmentId} no longer exists",
-                    fileName, assignmentId);
-                return;
-            }
-
-            var assignment = await unitOfWork.AssignmentRepository.GetByIdWithIncludesAsync(attachment.AssignmentId);
-
-            var author = await MapPersonBo(attachment.AuthorGuid);
-            var emailData = new AttachmentAddedEmailData
-            {
-                Year = assignment.Year,
-                AssignmentCode = assignment.Code.SeparateCodeForView(),
-                AssignmentName = assignment.Name,
-                AssignmentUri = BuildDetailUri(assignment.Id),
-                AttachmentName = attachment.Name,
-                AuthorName = author.DisplayName,
-                DateInserted = attachment.DateInserted.ToCustomFormat()
-            };
-
-            var recipients = FilterRecipientsByFlag(
-                assignment.AssignmentPeople,
-                assignment.NotificationSettings,
-                NotificationSettingFlags.NewAttachments);
-
-            recipients = recipients.Where(x => x.PersonGuid != attachment.AuthorGuid).ToList();
-
-            if (recipients.Count == 0)
-                return;
-
-            var peopleBo = await Task.WhenAll(recipients.Select(x => MapPersonBo(x.Person.GUID)));
-            var recipientEmails = peopleBo
-                .Select(x => x.Email)
-                .Where(x => !string.IsNullOrWhiteSpace(x))
-                .Distinct()
-                .ToList();
-
-            if (!recipientEmails.Any())
-                return;
-
-            var htmlBody = await RenderTemplateAsync("AttachmentAdded", emailData);
-
-            var subject = $"{AppInfo.Name}: {assignment.Code.SeparateCodeForView()} - New attachment";
-
-            await AddInAppNotificationsAsync(
-                recipients.Select(x => x.PersonGuid), NotificationType.AttachmentAdded, subject, assignment.Id);
-
-            backgroundJobClient.Enqueue(() =>
-                emailService.SendEmailAsync(subject, htmlBody, recipientEmails, cancellationToken));
-
-            logger.LogInformation(
-                "Enqueued AttachmentAdded notification for attachment {AttachmentId} on assignment {AssignmentId}",
-                attachment.Id, assignment.Id);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex,
-                "Failed to send AttachmentAdded notification for attachment '{FileName}' on assignment {AssignmentId}",
-                fileName, assignmentId);
-            throw;
-        }
-    }
-
-    public async Task NotifyCommentAddedAsync(int commentId, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var comment = await unitOfWork.CommentsRepository.GetByIdWithAssignmentAsync(commentId);
-            var assignment = comment.Assignment;
-
-            var author = await MapPersonBo(comment.AuthorGuid);
-            var emailData = new CommentAddedEmailData
-            {
-                Year = assignment.Year,
-                AssignmentCode = assignment.Code.SeparateCodeForView(),
-                AssignmentName = assignment.Name,
-                AssignmentUri = BuildDetailUri(assignment.Id),
-                AuthorName = author.DisplayName,
-                CommentText = comment.Text,
-                DateCreated = comment.DateCreated.ToCustomFormat()
-            };
-
-            var recipients = FilterRecipientsByFlag(
-                assignment.AssignmentPeople,
-                assignment.NotificationSettings,
-                NotificationSettingFlags.OnComments);
-
-            recipients = recipients.Where(x => x.PersonGuid != comment.AuthorGuid).ToList();
-
-            if (recipients.Count == 0)
-                return;
-
-            var peopleBo = await Task.WhenAll(recipients.Select(x => MapPersonBo(x.Person.GUID)));
-            var recipientEmails = peopleBo
-                .Select(x => x.Email)
-                .Where(x => !string.IsNullOrWhiteSpace(x))
-                .Distinct()
-                .ToList();
-
-            if (recipientEmails.Count == 0)
-                return;
-
-            var htmlBody = await RenderTemplateAsync("CommentAdded", emailData);
-
-            var subject = $"{AppInfo.Name}: {assignment.Code.SeparateCodeForView()} - New comment";
-
-            await AddInAppNotificationsAsync(
-                recipients.Select(x => x.PersonGuid), NotificationType.CommentAdded, subject, assignment.Id);
-
-            backgroundJobClient.Enqueue(() =>
-                emailService.SendEmailAsync(subject, htmlBody, recipientEmails, cancellationToken));
-
-            logger.LogInformation(
-                "Enqueued CommentAdded notification for comment {CommentId} on assignment {AssignmentId}",
-                commentId, assignment.Id);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to send CommentAdded notification for comment {CommentId}", commentId);
-            throw;
-        }
-    }
-
-    public async Task NotifyReviewSubmittedAsync(int assignmentId, Guid actorGuid, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var assignment = await unitOfWork.AssignmentRepository.GetByIdWithIncludesAsync(assignmentId);
-            var actor = await MapPersonBo(actorGuid);
-
-            var recipientGuids = new HashSet<Guid> { assignment.CreatedByGuid };
-            var recipientEmails = new HashSet<string>();
-
-            var creator = await MapPersonBo(assignment.CreatedByGuid);
-            if (!string.IsNullOrWhiteSpace(creator.Email))
-                recipientEmails.Add(creator.Email);
-
-            var ownerPerson = await MapPersonBo(assignment.ResponsibleGuid);
-            recipientGuids.Add(assignment.ResponsibleGuid);
-            if (!string.IsNullOrWhiteSpace(ownerPerson.Email))
-                recipientEmails.Add(ownerPerson.Email);
-
-            recipientGuids.Remove(actorGuid);
-
-            var subject = $"{AppInfo.Name}: {assignment.Code.SeparateCodeForView()} - Submitted for review";
-            await AddInAppNotificationsAsync(recipientGuids, NotificationType.AssignmentInReview, subject, assignment.Id);
-
-            var emailData = BuildMinimalEditEmailData(assignment, actor.DisplayName);
-            var htmlBody = await RenderTemplateAsync("AssignmentInReview", emailData);
-            var mailList = recipientEmails.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().ToList();
-            if (mailList.Count > 0)
-                backgroundJobClient.Enqueue(() => emailService.SendEmailAsync(subject, htmlBody, mailList, cancellationToken));
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to send ReviewSubmitted notification for assignment {AssignmentId}", assignmentId);
-            throw;
-        }
-    }
-
-    public async Task NotifyReviewRejectedAsync(int assignmentId, Guid actorGuid, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var assignment = await unitOfWork.AssignmentRepository.GetByIdWithIncludesAsync(assignmentId);
-            var actor = await MapPersonBo(actorGuid);
-
-            var solverGuids = assignment.AssignmentPeople
-                .Where(x => x.Relationship == Relationship.Solver && x.PersonGuid != actorGuid)
-                .Select(x => x.PersonGuid)
-                .ToList();
-
-            if (solverGuids.Count == 0)
-                return;
-
-            var subject = $"{AppInfo.Name}: {assignment.Code.SeparateCodeForView()} - Returned for rework";
-            await AddInAppNotificationsAsync(solverGuids, NotificationType.AssignmentEdited, subject, assignment.Id);
-
-            var solvers = await Task.WhenAll(solverGuids.Select(MapPersonBo));
-            var mailList = solvers.Select(s => s.Email).Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().ToList();
-            if (mailList.Count == 0)
-                return;
-
-            var emailData = BuildMinimalEditEmailData(assignment, actor.DisplayName);
-            var htmlBody = await RenderTemplateAsync("AssignmentReviewRejected", emailData);
-            backgroundJobClient.Enqueue(() => emailService.SendEmailAsync(subject, htmlBody, mailList, cancellationToken));
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to send ReviewRejected notification for assignment {AssignmentId}", assignmentId);
-            throw;
-        }
-    }
-
-    public Task NotifyAssignmentSharedAsync(int assignmentId, int departmentId, CancellationToken cancellationToken = default)
-        => NotifyDepartmentSharingChangeAsync(assignmentId, departmentId, isShare: true, cancellationToken);
-
-    public Task NotifyAssignmentUnsharedAsync(int assignmentId, int departmentId, CancellationToken cancellationToken = default)
-        => NotifyDepartmentSharingChangeAsync(assignmentId, departmentId, isShare: false, cancellationToken);
-
-    private async Task NotifyDepartmentSharingChangeAsync(int assignmentId, int departmentId, bool isShare, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var assignment = await unitOfWork.AssignmentRepository.GetByIdWithIncludesAsync(assignmentId);
-            var department = await unitOfWork.DepartmentRepository.GetByIdAsync(departmentId);
-
-            var adminGuids = department.Admins
-                .Select(a => a.GUID)
-                .Where(g => g != Guid.Empty)
-                .Distinct()
-                .ToList();
-            if (adminGuids.Count == 0)
-                return;
-
-            var (notificationType, templateName, subjectSuffix) = isShare
-                ? (NotificationType.AssignmentShared, "AssignmentShared", $"Shared with {department.DepartmentName}")
-                : (NotificationType.AssignmentUnshared, "AssignmentUnshared", $"No longer shared with {department.DepartmentName}");
-
-            var subject = $"{AppInfo.Name}: {assignment.Code.SeparateCodeForView()} - {subjectSuffix}";
-
-            await AddInAppNotificationsAsync(adminGuids, notificationType, subject, assignment.Id);
-
-            var admins = await Task.WhenAll(adminGuids.Select(MapPersonBo));
-            var mailList = admins
-                .Select(a => a.Email)
-                .Where(m => !string.IsNullOrWhiteSpace(m))
-                .Distinct()
-                .ToList();
-            if (mailList.Count == 0)
-                return;
-
-            var emailData = new AssignmentSharingEmailData
-            {
-                Year = assignment.Year,
-                AssignmentUri = BuildDetailUri(assignment.Id),
-                AssignmentCode = assignment.Code.SeparateCodeForView(),
-                AssignmentName = assignment.Name,
-                DepartmentName = department.DepartmentName,
-            };
-            var htmlBody = await RenderTemplateAsync(templateName, emailData);
-            backgroundJobClient.Enqueue(() => emailService.SendEmailAsync(subject, htmlBody, mailList, cancellationToken));
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex,
-                "Failed to send Assignment{Action} notification for assignment {AssignmentId}, department {DepartmentId}",
-                isShare ? "Shared" : "Unshared", assignmentId, departmentId);
-            throw;
-        }
-    }
-
-    private List<AssignmentPerson> FilterRecipientsByFlag(
-        IEnumerable<AssignmentPerson> assignmentPeople,
-        IEnumerable<TaskUserNotification> notificationSettings,
-        NotificationSettingFlags flag)
-    {
-        var settingsMap = notificationSettings.ToDictionary(x => x.UserId, x => x.Settings);
-
-        return assignmentPeople
-            .Where(ap =>
-            {
-                if (settingsMap.TryGetValue(ap.PersonGuid, out var settings))
-                    return settings.HasFlag(flag);
-
-                return true;
-            })
-            .ToList();
     }
 }

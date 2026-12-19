@@ -36,16 +36,21 @@ public class PeopleRepository(RelayContext context, ILogger<PeopleRepository> lo
     public async Task<Person> GetByGuidAsync(Guid guid)
     {
         var person = await context.People.Include(p => p.AssignmentPeople)
-            .SingleOrDefaultAsync(x => x.GUID == guid) ?? throw new Exception();
+            .SingleOrDefaultAsync(x => x.GUID == guid)
+            ?? throw new KeyNotFoundException($"Person {guid} not found");
 
         return person;
     }
+
+    public async Task<Person?> FindByGuidAsync(Guid guid)
+        => await context.People.AsNoTracking().SingleOrDefaultAsync(x => x.GUID == guid);
 
     public async Task<Person> GetByGuidIncludePinnedAsync(Guid guid)
     {
         var person = await context.People
             .Include(p => p.PinnedAssignments)
-            .SingleOrDefaultAsync(x => x.GUID == guid) ?? throw new Exception();
+            .SingleOrDefaultAsync(x => x.GUID == guid)
+            ?? throw new KeyNotFoundException($"Person {guid} not found");
 
         return person;
     }
@@ -73,6 +78,9 @@ public class PeopleRepository(RelayContext context, ILogger<PeopleRepository> lo
         return person;
     }
 
+    public async Task<List<Guid>> GetGuidsByDepartmentAsync(int departmentId)
+        => await context.People.Where(p => p.DepartmentId == departmentId).Select(p => p.GUID).ToListAsync();
+
     public async Task<Dictionary<Guid, Person>> GetByGuidsAsync(IEnumerable<Guid> guids)
     {
         var uniqueGuids = guids.Distinct().ToList();
@@ -80,5 +88,36 @@ public class PeopleRepository(RelayContext context, ILogger<PeopleRepository> lo
         return await context.People
             .Where(p => uniqueGuids.Contains(p.GUID))
             .ToDictionaryAsync(p => p.GUID);
+    }
+
+    public async Task SetEmailAsync(Guid guid, string email)
+    {
+        var person = await context.People.SingleOrDefaultAsync(p => p.GUID == guid)
+            ?? throw new KeyNotFoundException($"Person with GUID '{guid}' was not found.");
+
+        person.Email = email;
+        await context.SaveChangesAsync();
+    }
+
+    public async Task<string?> GetEmailAsync(Guid guid)
+        => await context.People.AsNoTracking().Where(p => p.GUID == guid).Select(p => p.Email).SingleOrDefaultAsync();
+
+    public async Task<DepartmentMove> MoveToDepartmentAsync(Guid guid, int? departmentId)
+    {
+        var person = await context.People
+            .Include(p => p.AdministratedDepartments)
+            .SingleOrDefaultAsync(p => p.GUID == guid)
+            ?? throw new KeyNotFoundException($"Person with GUID '{guid}' was not found.");
+
+        if (person.DepartmentId == departmentId)
+            return new DepartmentMove(false, departmentId, false);
+
+        var oldDepartmentId = person.DepartmentId;
+        person.DepartmentId = departmentId;
+        var adminDropped = oldDepartmentId is int old && person.AdministratedDepartments.RemoveAll(u => u.Id == old) > 0;
+
+        await context.SaveChangesAsync();
+
+        return new DepartmentMove(true, oldDepartmentId, adminDropped);
     }
 }

@@ -1,29 +1,50 @@
 import type { ReactNode } from 'react';
 import { Stack, Typography } from '@mui/material';
 
-
+/**
+ * The large title that opens every page. Title and subtitle sit on one left edge with
+ * the content below, so the whole view reads off a single alignment line.
+ */
 export function PageHeader({
   title,
   subtitle,
   actions,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
-    <Stack direction="row" alignItems="flex-start" justifyContent="space-between" sx={{ mb: 3 }}>
-      <div>
-        <Typography variant="h5" component="h1">
+    <Stack
+      direction={{ xs: 'column', sm: 'row' }}
+      alignItems={{ xs: 'stretch', sm: 'flex-end' }}
+      justifyContent="space-between"
+      spacing={2}
+      sx={{ mb: 3.5, px: 0.25 }}
+    >
+      <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+        <Typography variant="h2" component="h1">
           {title}
         </Typography>
         {subtitle && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body1" color="text.secondary">
             {subtitle}
           </Typography>
         )}
-      </div>
-      {actions}
+      </Stack>
+      {actions && (
+        // Buttons keep their label on one line and wrap as whole buttons (a label broken inside a
+        // tall button read as two buttons at large text).
+        <Stack
+          direction="row"
+          useFlexGap
+          flexWrap="wrap"
+          gap={1}
+          sx={{ flexShrink: 0, '& .MuiButton-root': { whiteSpace: 'nowrap' } }}
+        >
+          {actions}
+        </Stack>
+      )}
     </Stack>
   );
 }

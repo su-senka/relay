@@ -1,93 +1,102 @@
-<p>
+<div>
     {{ if parent_id == null }}
         <h3>
-            A new top-level assignment was created for {{ department_text }}: <a href="{{ assignment_uri }}">{{ assignment_code }}</a>
+            New top-level task for {{ department_text | html.escape }}: <a href="{{ assignment_uri | html.escape }}">{{ assignment_code | html.escape }}</a>
         </h3>
     {{ else }}
         <h3>
-            A new assignment was created for {{ department_text }}: <a href="{{ assignment_uri }}">{{ assignment_code }}</a>
+            New sub-task for {{ department_text | html.escape }}: <a href="{{ assignment_uri | html.escape }}">{{ assignment_code | html.escape }}</a>
         </h3>
     {{ end }}
-</p>
+</div>
 
-<p>
-    <h3>
-        <b>Assignment: </b>
-        <a href="{{ assignment_uri }}">{{ assignment_name }}</a>
-    </h3>
-</p>
+<div class="line"><h3>
+        <b>Task name: </b>
+        <a href="{{ assignment_uri | html.escape }}">{{ assignment_name | html.escape }}</a>
+    </h3></div>
 
-<p>
-    <h3>
+<div class="line"><h3>
         <b>Author: </b>
-        {{ author_name }}
-    </h3>
-</p>
+        {{ author_name | html.escape }}
+    </h3></div>
 
-{{ if parent_id == null }}
-    <p>
+{{ if position_label }}
+    <div>
         <h4>
-            Owner
+            Responsible
         </h4>
         <ul>
             <li>
-                {{ manager_owner_string }}
+                {{ position_label | html.escape }}
             </li>
         </ul>
-    </p>
+    </div>
+{{ else if owner_name }}
+    <div>
+        <h4>
+            Responsible
+        </h4>
+        <ul>
+            <li>
+                {{ owner_name | html.escape }}
+            </li>
+        </ul>
+    </div>
 {{ end }}
 
-<p>
-    {{ if parent_id == null }}
-        <h4>
-            Responsible person
-        </h4>
-    {{ else }}
-        <h4>
-            Solvers
-        </h4>
-    {{ end }}
+<div>
+    <h4>
+        Solver
+    </h4>
     <ul>
         {{ for solver in solver_names }}
             <li>
-                {{ solver }}
+                {{ solver | html.escape }}
             </li>
         {{ end }}
     </ul>
-</p>
+</div>
 
-<p>
+{{ if coworker_names.size > 0 }}
+<div>
     <h4>
-        Coworkers
+        Coworker
     </h4>
     <ul>
         {{ for coworker in coworker_names }}
             <li>
-                {{ coworker }}
+                {{ coworker | html.escape }}
             </li>
         {{ end }}
     </ul>
-</p>
+</div>
+{{ end }}
 
-<p>
+{{ if informed_names.size > 0 }}
+<div>
     <h4>
         Informed
     </h4>
     <ul>
         {{ for informed in informed_names }}
             <li>
-                {{ informed }}
+                {{ informed | html.escape }}
             </li>
         {{ end }}
     </ul>
-</p>
-
-<div style="padding: 10px; border: 1px solid;">
-    <h4><b>Description</b></h4>
-    <ul>
-        <li>
-            {{ description }}
-        </li>
-    </ul>
 </div>
+{{ end }}
+
+{{ if has_description }}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="padding:16px 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td class="note" bgcolor="#f1f1f1" style="background-color:#f1f1f1;border-left:3px solid #1c1c1c;padding:12px 16px;">
+    <h4><b>Description</b></h4>
+    <div>{{ description | rich }}</div>
+</td></tr>
+</table>
+</td></tr>
+</table>
+{{ end }}
 

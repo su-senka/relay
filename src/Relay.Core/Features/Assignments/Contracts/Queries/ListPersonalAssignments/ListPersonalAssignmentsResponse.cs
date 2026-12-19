@@ -14,6 +14,19 @@ namespace Relay.Core.Features.Assignments.Contracts.Queries.ListPersonalAssignme
     {
         public int? ParentId { get; set; }
 
+        /// <summary>The parent's number and name: the personal list is flat across levels.</summary>
+        public string? ParentCode { get; set; }
+
+        public string? ParentName { get; set; }
+
+        public bool IsLocked { get; set; }
+
+        /// <summary>"Canceled with parent task".</summary>
+        public bool CanceledByAncestor { get; set; }
+
+        /// <summary>"Related to" links, stubs included.</summary>
+        public int LinkCount { get; set; }
+
         public int Id { get; set; }
 
         public int Level { get; set; }
@@ -23,8 +36,6 @@ namespace Relay.Core.Features.Assignments.Contracts.Queries.ListPersonalAssignme
         public string Name { get; set; } = string.Empty;
 
         public ListPersonalAssignmentsStateResponse State { get; set; }
-
-        public ListPersonalAssignmentsPriorityResponse Priority { get; set; }
 
         public DateTime DateStarted { get; set; }
 
@@ -45,19 +56,8 @@ namespace Relay.Core.Features.Assignments.Contracts.Queries.ListPersonalAssignme
         Ongoing,
         [Display(Name = "Completed")]
         Completed,
-        [Display(Name = "Cancelled")]
+        [Display(Name = "Canceled")]
         Canceled
-    }
-    public enum ListPersonalAssignmentsPriorityResponse
-    {
-        [Display(Name = "Unspecified")]
-        None = 0,
-        [Display(Name = "Low")]
-        Low = 1,
-        [Display(Name = "Medium")]
-        Normal = 2,
-        [Display(Name = "High")]
-        High = 3
     }
 
     public class ListPersonalAssignmentsPersonResponse

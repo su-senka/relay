@@ -1,199 +1,91 @@
-import DoneAllIcon from '@mui/icons-material/DoneAll';
-import DoneIcon from '@mui/icons-material/Done';
-import NotificationsIcon from '@mui/icons-material/Notifications';
-import {
-  Avatar,
-  Badge,
-  Box,
-  Button,
-  Chip,
-  Divider,
-  IconButton,
-  Paper,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import { useNavigate } from 'react-router';
-import type { NotificationItem } from '../api/contracts';
+import { useEffect, useRef } from 'react';
+import { Box, Button, Divider } from '@mui/material';
 import {
   useFlatNotificationHistory,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useNotifications,
 } from '../hooks/useNotifications';
+import { useViewportFill } from '../hooks/useViewportFill';
 import { EmptyState } from './EmptyState';
+import { NotificationRow } from './NotificationRow';
 import { QueryStateGate } from './QueryStateGate';
-import { formatDateTime, formatRelativeTime } from '../lib/format';
-import { notificationKind } from '../lib/notificationLabels';
+import { ScrollFeed } from './ScrollFeed';
+import { Surface } from './Surface';
 
-
-function NotificationRow({
-  item,
-  onMarkRead,
-  markReadPending,
-}: {
-  item: NotificationItem;
-  onMarkRead: (id: number) => void;
-  markReadPending: boolean;
-}) {
-  const navigate = useNavigate();
-  const meta = notificationKind(item.type);
-  const unread = !item.isRead;
-
-  const handleOpen = () => {
-    if (unread) onMarkRead(item.id);
-    if (item.assignmentId != null) navigate(`/assignments/${item.assignmentId}`);
-  };
-
-  return (
-    <Stack
-      direction="row"
-      spacing={1.5}
-      alignItems="flex-start"
-      onClick={handleOpen}
-      sx={{
-        px: 2,
-        py: 1.25,
-        cursor: item.assignmentId != null || unread ? 'pointer' : 'default',
-        borderLeft: 3,
-        borderColor: unread ? 'error.main' : 'transparent',
-        bgcolor: unread ? 'action.hover' : 'transparent',
-        transition: 'background-color 120ms',
-        '&:hover': { bgcolor: 'action.selected' },
-      }}
-    >
-      <Avatar
-        variant="rounded"
-        sx={{
-          width: 34,
-          height: 34,
-          bgcolor: (t) => t.palette[meta.color].main,
-          color: (t) => t.palette[meta.color].contrastText,
-        }}
-      >
-        <meta.Icon fontSize="small" />
-      </Avatar>
-
-      <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-          <Chip
-            label={meta.label}
-            size="small"
-            color={meta.color}
-            variant="outlined"
-            sx={{ height: 20, fontSize: '0.68rem' }}
-          />
-          {unread && (
-            <Box
-              component="span"
-              sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'error.main', flexShrink: 0 }}
-            />
-          )}
-        </Stack>
-        <Typography
-          variant="body2"
-          sx={{ mt: 0.5, fontWeight: unread ? 600 : 400, color: unread ? 'text.primary' : 'text.secondary' }}
-        >
-          {item.message}
-        </Typography>
-        <Tooltip title={formatDateTime(item.createdAt)}>
-          <Typography variant="caption" color="text.secondary" sx={{ cursor: 'default' }}>
-            {formatRelativeTime(item.createdAt)}
-          </Typography>
-        </Tooltip>
-      </Box>
-
-      {unread && (
-        <Tooltip title="Označit jako přečtené">
-          <span>
-            <IconButton
-              size="small"
-              aria-label="Označit jako přečtené"
-              disabled={markReadPending}
-              onClick={(e) => {
-                e.stopPropagation();
-                onMarkRead(item.id);
-              }}
-            >
-              <DoneIcon fontSize="small" />
-            </IconButton>
-          </span>
-        </Tooltip>
-      )}
-    </Stack>
-  );
-}
-
-
+/**
+ * The notification history, newest first, unread marked. The card is at most as tall as the
+ * window: it ends where the window ends (on a phone, a screen minus the bar), and the rows scroll
+ * inside it as a feed. Older ones load as the end of the feed comes into view, or by the button
+ * there.
+ */
 export function NotificationDashboard() {
   const unread = useNotifications();
   const history = useFlatNotificationHistory();
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
+  const fill = useViewportFill<HTMLDivElement>(true, { minRem: 24 });
+  const moreRef = useRef<HTMLLIElement>(null);
 
   const unreadCount = unread.data?.items.length ?? 0;
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = history;
+
+  // The end of the feed in view: load the next page. The button stays for keyboards and for a
+  // browser without IntersectionObserver.
+  useEffect(() => {
+    const more = moreRef.current;
+    if (!more || !hasNextPage || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !isFetchingNextPage) void fetchNextPage();
+      },
+      { root: more.parentElement, rootMargin: '0px 0px 120px 0px' },
+    );
+    observer.observe(more);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
-    <Paper variant="outlined" sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={1}
-        sx={{ px: 2.5, py: 1.75 }}
+    <Box ref={fill.ref} sx={{ minWidth: 0 }}>
+      <Surface
+        title="Notifications"
+        subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'All read'}
+        action={
+          unreadCount > 0 && (
+            <Button size="small" color="inherit" disabled={markAllRead.isPending} onClick={() => markAllRead.mutate()}>
+              Mark all as read
+            </Button>
+          )
+        }
+        flush
+        scroll
+        // The app bar is 56px; the rest of the window, less a gutter, is the most the card takes.
+        sx={{ maxHeight: fill.room !== null ? `${fill.room}px` : 'calc(100dvh - 56px - 2rem)' }}
       >
-        <Badge badgeContent={unreadCount} color="error">
-          <NotificationsIcon color="action" />
-        </Badge>
-        <Typography variant="h6" sx={{ flexGrow: 1 }}>
-          Oznámení
-        </Typography>
-        <Button
-          size="small"
-          startIcon={<DoneAllIcon />}
-          disabled={unreadCount === 0 || markAllRead.isPending}
-          onClick={() => markAllRead.mutate()}
-        >
-          Označit vše jako přečtené
-        </Button>
-      </Stack>
-      <Divider />
-
-      <Box sx={{ maxHeight: 460, overflowY: 'auto', flexGrow: 1 }}>
         <QueryStateGate isPending={history.isPending} error={history.error}>
           {history.items.length === 0 ? (
-            <EmptyState message="Nemáte žádná oznámení." />
+            <Box sx={{ px: 2.5, pb: 1.5 }}>
+              <EmptyState compact message="You have no notifications." />
+            </Box>
           ) : (
-            <>
+            <ScrollFeed label="Notifications" fill sx={{ pb: 1 }}>
               {history.items.map((item, index) => (
-                <Box key={item.id}>
-                  {index > 0 && <Divider />}
-                  <NotificationRow
-                    item={item}
-                    onMarkRead={markRead.mutate}
-                    markReadPending={markRead.isPending}
-                  />
+                <Box component="li" key={item.id}>
+                  {index > 0 && <Divider sx={{ ml: 2.5 }} />}
+                  <NotificationRow item={item} onMarkRead={markRead.mutate} markReadPending={markRead.isPending} />
                 </Box>
               ))}
-
-              {history.hasNextPage && (
-                <>
-                  <Divider />
-                  <Box sx={{ textAlign: 'center', py: 1.5 }}>
-                    <Button
-                      size="small"
-                      onClick={() => history.fetchNextPage()}
-                      disabled={history.isFetchingNextPage}
-                    >
-                      {history.isFetchingNextPage ? 'Načítání…' : 'Načíst starší oznámení'}
-                    </Button>
-                  </Box>
-                </>
+              {hasNextPage && (
+                <Box component="li" ref={moreRef} sx={{ textAlign: 'center', pt: 1 }}>
+                  <Button size="small" color="inherit" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+                    {isFetchingNextPage ? 'Loading…' : 'Load older notifications'}
+                  </Button>
+                </Box>
               )}
-            </>
+            </ScrollFeed>
           )}
         </QueryStateGate>
-      </Box>
-    </Paper>
+      </Surface>
+    </Box>
   );
 }

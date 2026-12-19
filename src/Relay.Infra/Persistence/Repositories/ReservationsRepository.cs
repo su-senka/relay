@@ -17,11 +17,7 @@ public class ReservationsRepository(RelayContext context) : IReservationsReposit
 
     public async Task AddReservedNumberAsync(ReservedNumber sender)
     {
-        var exists = await context.ReservedNumbers.AnyAsync(x => x.Number == sender.Number && x.DepartmentId == sender.DepartmentId && sender.Year == x.Year);
-
-        if (exists)
-            throw new ArgumentException(null, nameof(sender));
-
+        // The duplicate check lives in CreateReservedNumberHandler, under the allocation lock.
         await context.ReservedNumbers.AddAsync(sender);
         await context.SaveChangesAsync();
     }
@@ -32,6 +28,9 @@ public class ReservationsRepository(RelayContext context) : IReservationsReposit
 
         return department ?? throw new ArgumentException(nameof(ReservedNumber));
     }
+
+    public async Task<ReservedNumber?> FindByGuidAsync(Guid guid)
+        => await context.ReservedNumbers.AsNoTracking().SingleOrDefaultAsync(x => x.ReservationId == guid);
 
     public async Task<bool> ExistsByNumberAndYearAsync(int departmentId, short number, int year, CancellationToken ct = default)
         => await context.ReservedNumbers.AnyAsync(x => x.Number == number && x.Year == year && x.DepartmentId == departmentId, ct);
@@ -46,6 +45,15 @@ public class ReservationsRepository(RelayContext context) : IReservationsReposit
         context.ReservedNumbers.UpdateRange(toUpdate);
         await context.SaveChangesAsync();
     }
+    public async Task ReleaseForAssignmentsAsync(IReadOnlyCollection<int> assignmentIds)
+    {
+        var used = await context.ReservedNumbers
+            .Where(x => x.AssignmentId != null && assignmentIds.Contains(x.AssignmentId.Value))
+            .ToListAsync();
+        foreach (var reservation in used)
+            reservation.AssignmentId = null;
+    }
+
     public async Task RemoveReservedNumberAsync(Guid guid)
     {
         var reservation = await context.ReservedNumbers.FindAsync(guid)

@@ -5,6 +5,7 @@ using Relay.Core.Contracts.Persistence.Repositories;
 using Relay.Core.Domain.Entities;
 using Relay.Core.Features.Assignments.Domain;
 using Relay.Core.Features.Auditing;
+using Relay.Core.Features.Assignments.Authorization;
 
 namespace Relay.Unit.Domain;
 
@@ -86,12 +87,26 @@ public sealed class AssignmentCodeGenerationTests
         var parent = Root(2026);
         parent.AssignCode("5 26 005");
         _assignments.GetByIdAsync(99).Returns(parent);
-        _assignments.CountSubordinates(99).Returns(2);
+        _assignments.GetNumbersUnderCodeAsync("5 26 005").Returns([1, 2]);
         var child = Child(99);
 
         await _sut.GenerateCodeAsync(child, PrimaryDepartmentId);
 
         child.Code.ShouldBe("5 26 005 003");
+    }
+
+    [Fact]
+    public async Task Child_AfterDeletedMiddleSibling_TakesMaxPlusOne_NotCountPlusOne()
+    {
+        var parent = Root(2026);
+        parent.AssignCode("5 26 005");
+        _assignments.GetByIdAsync(99).Returns(parent);
+        _assignments.GetNumbersUnderCodeAsync("5 26 005").Returns([1, 3]);
+        var child = Child(99);
+
+        await _sut.GenerateCodeAsync(child, PrimaryDepartmentId);
+
+        child.Code.ShouldBe("5 26 005 004");
     }
 
     [Fact]
@@ -102,6 +117,7 @@ public sealed class AssignmentCodeGenerationTests
         await _sut.GenerateCodeAsync(child, PrimaryDepartmentId, customCode: "5 27 005 003");
 
         child.Code.ShouldBe("5 27 005 003");
-        await _assignments.DidNotReceive().CountSubordinates(Arg.Any<int>());
+        await _assignments.DidNotReceive().CountSubordinates(
+            Arg.Any<int>(), Arg.Any<AssignmentVisibilityContext>());
     }
 }

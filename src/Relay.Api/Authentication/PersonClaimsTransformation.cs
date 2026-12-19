@@ -24,12 +24,12 @@ public sealed class PersonClaimsTransformation(IPersonSignInSync signInSync) : I
             principal.FindFirstValue("email") ?? principal.FindFirstValue(ClaimTypes.Email) ?? string.Empty,
             principal.FindFirstValue("preferred_username") ?? string.Empty);
 
-        var departmentId = await signInSync.SyncAsync(profile);
-        if (departmentId is null)
+        var departmentCode = await signInSync.SyncAsync(profile);
+        if (departmentCode is null)
             return principal;
 
         var identity = new ClaimsIdentity();
-        identity.AddClaim(new Claim(RelayClaimTypes.Department, departmentId.Value.ToString()));
+        identity.AddClaim(new Claim(RelayClaimTypes.Department, departmentCode.Value.ToString()));
         principal.AddIdentity(identity);
         return principal;
     }

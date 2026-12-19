@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Relay.Core.Contracts.FileStorage;
 using Relay.Core.Contracts.Persistence;
 using Relay.Core.Contracts.Wopi;
+using Relay.Core.Features.Assignments.Authorization;
 using Relay.Core.Features.Attachments;
 
 namespace Relay.Api.Controllers;
@@ -19,6 +20,7 @@ public class WopiController(
     IFileStorageService fileStorage,
     IWopiTokenService tokenService,
     IWopiLockStore lockStore,
+    IAssignmentAuthorizationService assignmentAuthorizationService,
     IOptions<WopiOptions> wopiOptions,
     ILogger<WopiController> logger) : ControllerBase
 {
@@ -41,19 +43,21 @@ public class WopiController(
         if (error is not null)
             return error;
 
-        var bytes = await fileStorage.GetFileAsync(attachment!.FilePath, cancellationToken);
+        var (length, lastWriteUtc) = await fileStorage.GetInfoAsync(attachment!.FilePath, cancellationToken);
         var frontendOrigin = wopiOptions.Value.FrontendOrigin;
+        var canWrite = await CanWriteNowAsync(payload!, attachment);
 
         return new JsonResult(new
         {
             BaseFileName = attachment.Name,
-            Size = bytes.LongLength,
-            Version = Convert.ToHexString(SHA256.HashData(bytes)),
+            Size = length,
+            // Collabora only needs it to change when the file does; PutFile rewrites the file, so its mtime moves.
+            Version = $"{length}-{lastWriteUtc.Ticks}",
             OwnerId = attachment.AuthorGuid.ToString(),
             UserId = payload!.UserGuid.ToString(),
             UserFriendlyName = payload.UserName,
-            UserCanWrite = payload.CanWrite,
-            ReadOnly = !payload.CanWrite,
+            UserCanWrite = canWrite,
+            ReadOnly = !canWrite,
             SupportsUpdate = true,
             SupportsLocks = true,
             SupportsGetLock = true,
@@ -71,13 +75,13 @@ public class WopiController(
         if (error is not null)
             return error;
 
-        var bytes = await fileStorage.GetFileAsync(attachment!.FilePath, cancellationToken);
+        var content = await fileStorage.OpenReadAsync(attachment!.FilePath, cancellationToken);
 
-        return File(bytes, "application/octet-stream");
+        return File(content, "application/octet-stream");
     }
 
     [HttpPost("{id:int}/contents")]
-    [RequestSizeLimit(AttachmentUploadOptions.AttachmentMaxSizeBytes)]
+    [RequestSizeLimit(AttachmentUploadOptions.DefaultAttachmentMaxSizeBytes)]
     public async Task<IActionResult> PutFile(int id, [FromQuery(Name = "access_token")] string? accessToken,
         CancellationToken cancellationToken)
     {
@@ -85,7 +89,7 @@ public class WopiController(
         if (error is not null)
             return error;
 
-        if (!payload!.CanWrite)
+        if (!await CanWriteNowAsync(payload!, attachment!))
             return StatusCode(StatusCodes.Status403Forbidden);
 
         var currentLock = await lockStore.GetLockAsync(id, cancellationToken);
@@ -98,8 +102,10 @@ public class WopiController(
 
         await fileStorage.ReplaceFileAsync(attachment!.FilePath, Request.Body, cancellationToken);
 
+        // The stored length, not the request's: chunked uploads carry no reliable Content-Length.
+        attachment.SizeBytes = (await fileStorage.GetInfoAsync(attachment.FilePath, cancellationToken)).Length;
         attachment.DateModified = DateTime.UtcNow;
-        attachment.ModifiedByGuid = payload.UserGuid;
+        attachment.ModifiedByGuid = payload!.UserGuid;
         await unitOfWork.AttachmentsRepository.UpdateAsync(attachment);
 
         logger.LogInformation(
@@ -116,11 +122,15 @@ public class WopiController(
         [FromQuery(Name = "access_token")] string? accessToken,
         CancellationToken cancellationToken)
     {
-        var (_, _, error) = await AuthorizeAsync(id, accessToken);
+        var (payload, attachment, error) = await AuthorizeAsync(id, accessToken);
         if (error is not null)
             return error;
 
         var operation = Request.Headers[WopiOverrideHeader].ToString();
+
+        // Taking or keeping a lock is the start of a write; releasing or reading one is not.
+        if (operation is "LOCK" or "REFRESH_LOCK" && !await CanWriteNowAsync(payload!, attachment!))
+            return StatusCode(StatusCodes.Status403Forbidden);
         var lockId = Request.Headers[WopiLockHeader].ToString();
         var oldLockId = Request.Headers[WopiOldLockHeader].ToString();
 
@@ -147,6 +157,33 @@ public class WopiController(
         }
     }
 
+    /// <summary>
+    /// The token's write right is only what was true when the session opened (it lives
+    /// <see cref="WopiOptions.TokenLifetimeMinutes"/>). Someone removed from the task since then
+    /// must lose write in the open session too, so every write re-checks the task's current rule
+    ///.
+    /// </summary>
+    private async Task<bool> CanWriteNowAsync(WopiTokenPayload payload, Relay.Core.Domain.Entities.Attachment attachment)
+    {
+        if (!payload.CanWrite)
+            return false;
+
+        var canWrite = await assignmentAuthorizationService.CanWriteAttachmentsAsync(attachment.AssignmentId, PrincipalOf(payload));
+        if (!canWrite)
+            logger.LogInformation(
+                "WOPI: {UserGuid} no longer has write on attachment {AttachmentId}; session is read-only",
+                payload.UserGuid, attachment.Id);
+        return canWrite;
+    }
+
+    private static ClaimsPrincipal PrincipalOf(WopiTokenPayload payload)
+    {
+        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, payload.UserGuid.ToString("D")) };
+        if (payload.IsSuperAdmin)
+            claims.Add(new Claim(ClaimTypes.Role, "SuperAdministrator"));
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, "wopi"));
+    }
+
     private async Task<IActionResult> LockResult(bool success, int id, CancellationToken cancellationToken)
     {
         if (success)
@@ -171,6 +208,16 @@ public class WopiController(
             var attachment = await unitOfWork.AttachmentsRepository.GetByIdAsync(id);
             if (attachment.IsHidden)
                 return (payload, null, NotFound());
+
+            // The token only proves the session opened with read rights; re-check them on every call
+            // (answered as 404, like a hidden file, so existence is not revealed).
+            if (!await assignmentAuthorizationService.CanOpenAttachmentFilesAsync(attachment.AssignmentId, PrincipalOf(payload)))
+            {
+                logger.LogInformation(
+                    "WOPI: {UserGuid} no longer has read on attachment {AttachmentId}; refused",
+                    payload.UserGuid, id);
+                return (payload, null, NotFound());
+            }
 
             return (payload, attachment, null);
         }

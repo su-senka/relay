@@ -12,5 +12,13 @@ public enum NotificationType
     AssignmentDue,
     AssignmentInReview,
     AssignmentShared,
-    AssignmentUnshared
+    AssignmentUnshared,
+    // only append.
+    Mentioned,
+    // their own bell kinds instead of AssignmentEdited.
+    ReviewRejected,
+    AncestorCanceled,
+    AncestorReopened,
+    // the one reminder after the deadline.
+    AssignmentOverdue
 }

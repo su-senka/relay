@@ -31,9 +31,6 @@ public class AssignmentProjection
     [JsonPropertyName("state")]
     public AssignmentState State { get; set; }
 
-    [JsonPropertyName("priority")]
-    public PriorityBo Priority { get; set; }
-
     [JsonPropertyName("owner")]
     public PersonDto? Responsible { get; set; }
 
@@ -63,6 +60,16 @@ public class AssignmentProjection
 
     [JsonPropertyName("hasChildren")]
     public bool HasChildren { get; set; }
+
+    [JsonPropertyName("isLocked")]
+    public bool IsLocked { get; set; }
+
+    [JsonPropertyName("isTransfered")]
+    public bool IsTransfered { get; set; }
+
+    /// <summary>"Canceled with parent task": canceled with its ancestor, not on its own.</summary>
+    [JsonPropertyName("canceledByAncestor")]
+    public bool CanceledByAncestor { get; set; }
 
     [JsonPropertyName("year")]
     public int Year { get; set; }

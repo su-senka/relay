@@ -1,8 +1,6 @@
 using Relay.Core.Common.Messaging;
 using Relay.Core.Contracts.Persistence;
-using Relay.Core.Domain.Entities;
-using Relay.Core.Features.Assignments.Models;
-using Relay.Core.Features.Sections.Mapping;
+using Relay.Core.Features.Assignments.Authorization;
 using Relay.Core.Features.Sections.Models;
 using Relay.Core.Features.Sections.Contracts.Commands.GetSectionStatistics;
 
@@ -13,11 +11,16 @@ public class GetSectionStatisticsQuery(GetSectionStatisticsRequest request) : IR
     public GetSectionStatisticsRequest Request { get; } = request;
 }
 
-public class GetSectionStatisticsHandler(IUnitOfWork unitOfWork, ISectionsMapper sectionsMapper) : IRequestHandler<GetSectionStatisticsQuery, GetSectionStatisticsResponse>
+/// <summary>
+/// The dashboard's section cards. Counts follow the Tasks list exactly (visibility,
+/// every level, the shared overdue rule), so each number equals the segment it links to.
+/// </summary>
+public class GetSectionStatisticsHandler(IUnitOfWork unitOfWork, IAssignmentVisibilityResolver visibility)
+    : IRequestHandler<GetSectionStatisticsQuery, GetSectionStatisticsResponse>
 {
     public async Task<GetSectionStatisticsResponse> Handle(GetSectionStatisticsQuery request, CancellationToken cancellationToken)
     {
-        var requestBo = new GetSectionStatisticsRequestBo
+        var filter = new GetSectionStatisticsFilter
         {
             Year = request.Request.Year,
             DepartmentId = request.Request.DepartmentId,
@@ -25,45 +28,26 @@ public class GetSectionStatisticsHandler(IUnitOfWork unitOfWork, ISectionsMapper
             ReturnAllSections = request.Request.ReturnAllSections
         };
 
-        var repoFilter = ToGetSectionStatisticsFilter(requestBo);
-
-        var sectionStatistics = await unitOfWork.SectionsRepository.GetSectionStatisticsAsync(repoFilter);
-
-        var dto = MapSectionStatistics(sectionStatistics);
+        var sections = await unitOfWork.SectionsRepository.GetSectionStatisticsAsync(filter);
+        var context = await visibility.ForDepartmentAsync(filter.DepartmentId, cancellationToken);
+        var counts = await unitOfWork.AssignmentRepository.GetSectionStateCountsAsync(
+            filter.DepartmentId, filter.Year, context, cancellationToken);
 
         return new GetSectionStatisticsResponse
         {
-            SectionList = dto.Sections.Select(c => new GetSectionStatisticsSectionResponse
+            SectionList = sections.Select(c =>
             {
-                Id = c.Id,
-                Name = c.Name,
-                TotalAssignments = c.TotalAssignments,
-                TotalCompletedCount = c.TotalCompletedCount,
-                TotalLateCount = c.TotalLateCount
+                var n = counts.GetValueOrDefault(c.Id);
+                return new GetSectionStatisticsSectionResponse
+                {
+                    Id = c.Id,
+                    Name = c.Name,
+                    TotalAssignments = n?.Total ?? 0,
+                    TotalCompletedCount = n?.Completed ?? 0,
+                    TotalLateCount = n?.Overdue ?? 0,
+                    TotalCanceledCount = n?.Canceled ?? 0,
+                };
             }).ToList()
         };
-    }
-
-    private static GetSectionStatisticsFilter ToGetSectionStatisticsFilter(GetSectionStatisticsRequestBo bo)
-    {
-        return new GetSectionStatisticsFilter
-        {
-            Year = bo.Year,
-            DepartmentId = bo.DepartmentId,
-            SectionIds = bo.SectionIds,
-            ReturnAllSections = bo.ReturnAllSections
-        };
-    }
-
-    private SectionStatistics MapSectionStatistics(IEnumerable<Section> sectionStatistics)
-    {
-        var sectionStatisticsBo = sectionStatistics.Select(sectionsMapper.MapSectionToSectionBoIncludeStats);
-
-        var summaryBo = new SectionStatistics
-        {
-            Sections = sectionStatisticsBo
-        };
-
-        return summaryBo;
     }
 }

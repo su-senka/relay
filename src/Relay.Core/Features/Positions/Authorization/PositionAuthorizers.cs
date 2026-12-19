@@ -2,6 +2,7 @@ using Relay.Core.Common.Behaviors;
 using Relay.Core.Common.Security;
 using Relay.Core.Contracts.Persistence;
 using Relay.Core.Features.Positions.Commands.AddPosition;
+using Relay.Core.Features.Positions.Commands.DeletePosition;
 using Relay.Core.Features.Positions.Commands.UpdatePosition;
 using Relay.Core.Features.Departments.Authorization;
 
@@ -23,5 +24,16 @@ public sealed class UpdatePositionAuthorizer(
     public Task<AuthorizationResult> AuthorizeAsync(UpdatePositionCommand request, CancellationToken cancellationToken)
         => DepartmentAdminGuard.AuthorizeAsync(currentUser, departmentAuthorization,
             async () => (await unitOfWork.PositionsRepository.GetByIdWithIncludesAsync(request.Id)).DepartmentId,
-            "manage this position");
+            "manage this manager function");
+}
+
+public sealed class DeletePositionAuthorizer(
+    ICurrentUserPrincipal currentUser,
+    IDepartmentAuthorizationService departmentAuthorization,
+    IUnitOfWork unitOfWork) : IAuthorizer<DeletePositionCommand>
+{
+    public Task<AuthorizationResult> AuthorizeAsync(DeletePositionCommand request, CancellationToken cancellationToken)
+        => DepartmentAdminGuard.AuthorizeAsync(currentUser, departmentAuthorization,
+            async () => (await unitOfWork.PositionsRepository.GetByIdWithIncludesAsync(request.Id)).DepartmentId,
+            "manage this manager function");
 }

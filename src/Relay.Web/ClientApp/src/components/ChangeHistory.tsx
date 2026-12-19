@@ -8,9 +8,7 @@ import {
   Button,
   Chip,
   Collapse,
-  Divider,
   FormControlLabel,
-  Paper,
   Stack,
   Switch,
   Tooltip,
@@ -21,30 +19,17 @@ import { changesApi, HISTORY_MAX_TAKE } from '../api/clients/changes';
 import type { HistoryEntry, HistoryFieldChange, HistoryItem } from '../api/contracts';
 import { EmptyState } from './EmptyState';
 import { QueryStateGate } from './QueryStateGate';
+import { Surface } from './Surface';
 import { UserAvatar } from './UserAvatar';
 import { useProfilePhotoVersions } from '../hooks/useProfilePhoto';
-import { formatDate, formatDateTime, formatRelativeTime } from '../lib/format';
-import {
-  fallbackHistoryKind,
-  historyFieldLabels,
-  historyKinds,
-  historyStateValueLabels,
-} from '../lib/historyLabels';
-import { safeHtml } from '../lib/sanitize';
+import { formatDateTime, formatRelativeTime } from '../lib/format';
+import { visuallyHidden } from '../lib/a11y';
+import { changedFields, historyFieldText } from '../lib/historyFormat';
+import { fallbackHistoryKind, historyKinds } from '../lib/historyLabels';
+import { RichHtml } from './RichHtml';
 
 const PAGE_SIZE = 20;
 
-
-function displayValue(field: string, raw: string | null, label: string | null): string | null {
-  if (label) return label;
-  if (raw == null || raw === '') return null;
-  
-  
-  if (field.startsWith('Date')) return /^\d{4}-\d{2}-\d{2}/.test(raw) ? formatDate(raw) : raw;
-  if (field === 'State') return historyStateValueLabels[raw] ?? raw;
-  if (field === 'PercentFinished' && /^\d+$/.test(raw)) return `${raw} %`;
-  return raw;
-}
 
 
 
@@ -61,30 +46,24 @@ function DescriptionDiff({ field }: { field: HistoryFieldChange }) {
         endIcon={open ? <ExpandLessIcon /> : <ExpandMoreIcon />}
         sx={{ textTransform: 'none', color: 'text.secondary', px: 0.5 }}
       >
-        {open ? 'Skrýt změnu znění' : 'Zobrazit změnu znění'}
+        {open ? 'Hide description change' : 'Show description change'}
       </Button>
       <Collapse in={open}>
         <Stack spacing={1} sx={{ mt: 0.5 }}>
           {field.from && (
-            <Box sx={{ borderLeft: 3, borderColor: 'error.light', pl: 1.5 }}>
+            <Box sx={{ borderLeft: 3, borderColor: (t) => t.app.data.danger, pl: 1.5 }}>
               <Typography variant="caption" color="text.secondary">
-                Původní znění
+                Old description
               </Typography>
-              <Box
-                sx={{ '& p': { m: 0 }, typography: 'body2' }}
-                dangerouslySetInnerHTML={{ __html: safeHtml(field.from) }}
-              />
+              <RichHtml html={field.from} gap="0" sx={{ typography: 'body2' }} />
             </Box>
           )}
           {field.to && (
-            <Box sx={{ borderLeft: 3, borderColor: 'success.light', pl: 1.5 }}>
+            <Box sx={{ borderLeft: 3, borderColor: 'text.primary', pl: 1.5 }}>
               <Typography variant="caption" color="text.secondary">
-                Nové znění
+                New description
               </Typography>
-              <Box
-                sx={{ '& p': { m: 0 }, typography: 'body2' }}
-                dangerouslySetInnerHTML={{ __html: safeHtml(field.to) }}
-              />
+              <RichHtml html={field.to} gap="0" sx={{ typography: 'body2' }} />
             </Box>
           )}
         </Stack>
@@ -93,26 +72,31 @@ function DescriptionDiff({ field }: { field: HistoryFieldChange }) {
   );
 }
 
-function FieldLine({ field }: { field: HistoryFieldChange }) {
+export function FieldLine({ field, fields }: { field: HistoryFieldChange; fields: HistoryFieldChange[] }) {
   if (field.field === 'Description') return <DescriptionDiff field={field} />;
 
-  const label = historyFieldLabels[field.field] ?? field.field;
-  const from = displayValue(field.field, field.from, field.fromLabel);
-  const to = displayValue(field.field, field.to, field.toLabel);
+  const { label, from, to } = historyFieldText(field, fields);
 
+  // Long values (a file name, a sub-task's name) wrap anywhere rather than run out of the card.
   return (
-    <Typography variant="body2" component="div" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'baseline' }}>
+    <Typography variant="body2" component="div" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'baseline', overflowWrap: 'anywhere', minWidth: 0 }}>
       <Box component="span" sx={{ color: 'text.secondary' }}>
         {label}:
       </Box>
       {from && (
-        <Box component="span" sx={{ textDecoration: to ? 'line-through' : 'none', color: to ? 'text.disabled' : 'text.primary' }}>
+        // A superseded value is a <del> (assistive tech announces it) in secondary ink, not the disabled
+        // tone (2.6:1); the strike-through is not the only cue.
+        <Box
+          component={to ? 'del' : 'span'}
+          sx={{ textDecoration: to ? 'line-through' : 'none', color: to ? 'text.secondary' : 'text.primary' }}
+        >
+          {to && <Box component="span" sx={visuallyHidden}>was: </Box>}
           {from}
         </Box>
       )}
       {from && to && (
-        <Box component="span" sx={{ color: 'text.secondary' }}>
-          →
+        <Box component="span" sx={{ color: 'text.disabled' }} aria-hidden>
+          ·
         </Box>
       )}
       {to && <Box component="span">{to}</Box>}
@@ -123,23 +107,20 @@ function FieldLine({ field }: { field: HistoryFieldChange }) {
 function ItemBlock({ item }: { item: HistoryItem }) {
   const meta = historyKinds[item.kind] ?? fallbackHistoryKind;
   const { Icon } = meta;
-  
-  
-  const changedFields = item.fields.filter((f) => f.from !== f.to);
 
   return (
     <Stack direction="row" spacing={1} alignItems="flex-start">
-      <Icon fontSize="small" color={meta.color ?? 'action'} sx={{ mt: '2px' }} />
+      <Icon fontSize="small" sx={{ mt: '2px', color: (t) => (meta.tone ? t.app.data[meta.tone] : t.palette.action.active) }} />
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="body2" fontWeight={500}>
           {meta.label}
           {item.isSystemGenerated && (
-            <Chip label="automaticky" size="small" variant="outlined" sx={{ ml: 1, height: 18, fontSize: '0.65rem' }} />
+            <Chip label="automatic" size="small" variant="outlined" sx={{ ml: 1, height: 18, fontSize: '0.65rem' }} />
           )}
         </Typography>
         <Stack spacing={0.25} sx={{ mt: 0.25 }}>
-          {changedFields.map((f, i) => (
-            <FieldLine key={`${f.field}-${i}`} field={f} />
+          {changedFields(item).map((f, i) => (
+            <FieldLine key={`${f.field}-${i}`} field={f} fields={item.fields} />
           ))}
         </Stack>
       </Box>
@@ -193,17 +174,10 @@ function EntryCard({
         </Stack>
 
         {entry.note && (
-          <Box
-            sx={{
-              mt: 0.5,
-              px: 1.5,
-              py: 1,
-              bgcolor: 'action.hover',
-              borderRadius: 1,
-              typography: 'body2',
-              '& p': { m: 0 },
-            }}
-            dangerouslySetInnerHTML={{ __html: safeHtml(entry.note) }}
+          <RichHtml
+            html={entry.note}
+            gap="0"
+            sx={{ mt: 0.5, px: 1.5, py: 1, bgcolor: 'action.hover', borderRadius: 1, typography: 'body2' }}
           />
         )}
 
@@ -233,37 +207,39 @@ export function ChangeHistory({ assignmentId }: { assignmentId: number }) {
   const entries = (query.data?.entries ?? []).filter((e) => showSystem || !e.isSystemGenerated);
   const hiddenCount = (query.data?.entries.length ?? 0) - entries.length;
 
-  
+
   const photoVersions = useProfilePhotoVersions(
     entries.filter((e) => !e.isSystemGenerated).map((e) => e.actor.guid),
   );
 
   return (
-    <Paper variant="outlined">
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 2.5, pt: 1.5, pb: 1 }}>
-        <Typography variant="subtitle1">Průběh</Typography>
+    <Surface
+      title="History"
+      action={
         <FormControlLabel
           control={<Switch size="small" checked={showSystem} onChange={(e) => setShowSystem(e.target.checked)} />}
+          labelPlacement="start"
           label={
             <Typography variant="caption" color="text.secondary">
-              Systémové změny{hiddenCount > 0 && !showSystem ? ` (${hiddenCount})` : ''}
+              System changes{hiddenCount > 0 && !showSystem ? ` (${hiddenCount})` : ''}
             </Typography>
           }
-          sx={{ mr: 0 }}
+          sx={{ mx: 0 }}
         />
-      </Stack>
-      <Divider />
+      }
+    >
       <QueryStateGate isPending={query.isPending} error={query.error}>
         {!entries.length ? (
           <EmptyState
+            compact
             message={
               hiddenCount > 0
-                ? 'Všechny načtené změny jsou systémové — zobrazíte je přepínačem výše.'
-                : 'Ke změnám tohoto úkolu není žádný záznam.'
+                ? 'All loaded changes are system changes. Turn them on with the switch above.'
+                : 'There are no recorded changes for this task.'
             }
           />
         ) : (
-          <Box sx={{ px: 2.5, py: 2 }}>
+          <Box>
             {entries.map((entry, i) => (
               <EntryCard
                 key={entry.correlationId}
@@ -274,15 +250,14 @@ export function ChangeHistory({ assignmentId }: { assignmentId: number }) {
             ))}
           </Box>
         )}
-        {}
         {query.data?.hasMore && take < HISTORY_MAX_TAKE && (
-          <Box sx={{ textAlign: 'center', pb: 2 }}>
+          <Box sx={{ textAlign: 'center', pt: 1 }}>
             <Button
               size="small"
               onClick={() => setTake((t) => Math.min(t + PAGE_SIZE, HISTORY_MAX_TAKE))}
               disabled={query.isFetching}
             >
-              Načíst starší změny
+              Load older changes
             </Button>
           </Box>
         )}
@@ -290,12 +265,12 @@ export function ChangeHistory({ assignmentId }: { assignmentId: number }) {
           <Typography
             variant="caption"
             color="text.secondary"
-            sx={{ display: 'block', textAlign: 'center', pb: 2 }}
+            sx={{ display: 'block', textAlign: 'center', pt: 1 }}
           >
-            Zobrazeno prvních {HISTORY_MAX_TAKE} záznamů; starší změny nelze načíst.
+            Showing the first {HISTORY_MAX_TAKE} entries; older changes can't be loaded.
           </Typography>
         )}
       </QueryStateGate>
-    </Paper>
+    </Surface>
   );
 }

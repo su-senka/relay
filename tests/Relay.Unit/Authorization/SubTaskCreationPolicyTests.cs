@@ -10,10 +10,10 @@ public sealed class SubTaskCreationPolicyTests
 {
     private static readonly Guid Caller = Guid.NewGuid();
 
-    private const string Default = "Create a sub-assignment";
-    private const string NoPermission = "Cannot create a sub-assignment: you do not have permission";
-    private const string ParentNotOngoing = "Cannot create a sub-assignment: the parent assignment is not ongoing";
-    private const string SelfNotOngoing = "Cannot create a sub-assignment: the assignment is not ongoing";
+    private const string Default = "Create sub-task";
+    private const string NoPermission = "Can't create a sub-task: you don't have permission";
+    private const string ParentNotOngoing = "Can't create a sub-task: the parent task isn't Ongoing";
+    private const string SelfNotOngoing = "Can't create a sub-task: the task isn't Ongoing";
 
     private static AssignmentHierarchyNode Build(bool parentOngoing, bool ongoing, bool callerIsParticipant)
     {

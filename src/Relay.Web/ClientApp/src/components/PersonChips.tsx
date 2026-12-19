@@ -1,38 +1,65 @@
-import { Chip, Stack, Tooltip, Typography } from '@mui/material';
+import type { ReactNode } from 'react';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import { Box, IconButton, Stack, Typography } from '@mui/material';
 import type { PersonRef } from '../api/contracts';
 import { useProfilePhotoVersions } from '../hooks/useProfilePhoto';
+import { PersonHover } from './PersonHover';
 import { UserAvatar } from './UserAvatar';
 
-
-export function PersonChips({ label, people }: { label: string; people: PersonRef[] }) {
+/**
+ * A role and its people: the label above, one person per line (photo, name; contact card on hover). Lines,
+ * not chips: names wrap cleanly, and a second person no longer lands under the label column.
+ * Editable on the detail page: `action` beside the label (a "+"), `onRemove` an "×" per person.
+ */
+export function PersonChips({
+  label,
+  people,
+  action,
+  onRemove,
+}: {
+  label: string;
+  people: PersonRef[];
+  action?: ReactNode;
+  onRemove?: (person: PersonRef) => void;
+}) {
   const versions = useProfilePhotoVersions(people.map((p) => p.guid));
 
   return (
-    <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-      <Typography variant="body2" color="text.secondary" sx={{ minWidth: 110 }}>
-        {label}
-      </Typography>
+    <Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 0.5 }}>
+        <Typography variant="caption" color="text.secondary" component="div">
+          {label}
+        </Typography>
+        {action}
+      </Box>
       {people.length === 0 ? (
-        <Typography variant="body2">–</Typography>
+        <Typography variant="body2" color="text.secondary">
+          –
+        </Typography>
       ) : (
-        people.map((person) => (
-          <Tooltip key={person.guid} title={person.email || person.username}>
-            <Chip
-              size="small"
-              variant="outlined"
-              avatar={
-                <UserAvatar
-                  guid={person.guid}
-                  name={person.displayName}
-                  version={versions.data?.[person.guid]}
-                  size={24}
-                />
-              }
-              label={person.displayName}
-            />
-          </Tooltip>
-        ))
+        <Stack spacing={0.75} component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+          {people.map((person) => (
+            <Box component="li" key={person.guid} sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+              <UserAvatar guid={person.guid} name={person.displayName} version={versions.data?.[person.guid]} size={24} />
+              <Typography variant="body2" sx={{ overflowWrap: 'anywhere', flex: 1, minWidth: 0 }}>
+                <PersonHover guid={person.guid} displayName={person.displayName}>
+                  {person.displayName}
+                </PersonHover>
+              </Typography>
+              {onRemove && (
+                <IconButton
+                  size="small"
+                  aria-label={`Remove: ${person.displayName} (${label})`}
+                  onClick={() => onRemove(person)}
+                  sx={{ color: 'text.secondary', my: -0.5 }}
+                >
+                  <CloseRoundedIcon fontSize="small" />
+                </IconButton>
+              )}
+            </Box>
+          ))}
+        </Stack>
       )}
-    </Stack>
+    </Box>
   );
 }

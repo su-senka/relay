@@ -1,0 +1,10 @@
+<div class="line"><h3>
+    Deadline passed for task <a href="{{ assignment_uri | html.escape }}"><b>{{ code | html.escape }}</b></a>
+  </h3></div>
+
+<p>
+  Task name <a href="{{ assignment_uri | html.escape }}"><b>{{ name | html.escape }}</b></a>
+</p>
+<p>
+  Deadline <b>{{ date_of_expected_completion | html.escape }}</b>
+</p>

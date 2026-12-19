@@ -45,6 +45,12 @@ public class SectionsRepository(RelayContext context) : ISectionsRepository
         await context.SaveChangesAsync();
     }
 
+    public async Task<Dictionary<int, int>> GetDepartmentIdsAsync(IEnumerable<int> sectionIds)
+    {
+        var ids = sectionIds.Distinct().ToList();
+        return await context.Sections.Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DepartmentId);
+    }
+
     public async Task<IEnumerable<Section>> GetDepartmentsSectionsAsync(int departmentId)
     {
         var sections = await context.Sections.Where(x => x.DepartmentId == departmentId).Select(x => new Section
@@ -70,7 +76,7 @@ public class SectionsRepository(RelayContext context) : ISectionsRepository
 
     public async Task<IEnumerable<Section>> GetSectionStatisticsAsync(GetSectionStatisticsFilter filter)
     {
-        var query = context.Sections.Where(x => x.DepartmentId == filter.DepartmentId);
+        IQueryable<Section> query = context.Sections.Where(x => x.DepartmentId == filter.DepartmentId).OrderBy(x => x.Name);
 
         var returnAll = filter.ReturnAllSections;
         var filterBySections = filter.SectionIds.Count != 0;
@@ -89,16 +95,11 @@ public class SectionsRepository(RelayContext context) : ISectionsRepository
                 break;
         }
 
-        query = query.Select(x => new Section
-        {
-            Id = x.Id,
-            Name = x.Name,
-            TotalAssignments = x.Assignments.Count(assignment => assignment.Year == filter.Year),
-            TotalCompletedAssignments = x.Assignments.Count(assignment => assignment.Year == filter.Year && assignment.State == State.Completed),
-            TotalLateAssignments = x.Assignments.Count(assignment => assignment.Year == filter.Year && assignment.DateOfExpectedCompletion < DateTime.Today && assignment.State == State.Ongoing),
-        });
-
-        return await query.ToArrayAsync();
+        // Only which sections and their names; the counts come from the list's own query
+        // (AssignmentRepository.GetSectionStateCountsAsync). The web sorts by name.
+        return await query
+            .Select(x => new Section { Id = x.Id, Name = x.Name })
+            .ToArrayAsync();
     }
 
     public async Task DeleteAsync(Section section)

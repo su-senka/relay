@@ -24,17 +24,17 @@ public sealed class PeopleDirectory(IDbContextFactory<RelayContext> contextFacto
             {
                 Guid = p.GUID.ToString(),
                 DisplayName = p.DisplayName,
-                Email = p.Email,
+                Email = p.Email ?? string.Empty,
                 Username = p.Username,
             })
             .SingleOrDefaultAsync();
 
-        person ??= new DirectoryPerson { Guid = guid.ToString() };
+        person ??= DirectoryPerson.NotFound(guid);
         cache.Set(Key(guid), person, CacheLifetime);
         return person;
     }
 
-    public async Task<IEnumerable<DirectoryPerson>> SearchAsync(string nameQuery, int maxTake, int departmentId)
+    public async Task<IEnumerable<DirectoryPerson>> SearchAsync(string nameQuery, int maxTake, int departmentCode)
     {
         var term = nameQuery.Trim();
         if (term.Length == 0)
@@ -42,15 +42,15 @@ public sealed class PeopleDirectory(IDbContextFactory<RelayContext> contextFacto
 
         await using var db = await contextFactory.CreateDbContextAsync();
         return await db.People.AsNoTracking()
-            .Where(p => p.DisplayName.Contains(term) || p.Email.Contains(term) || p.Username.Contains(term))
-            .OrderBy(p => p.DepartmentId == departmentId ? 0 : 1)
+            .Where(p => p.DisplayName.Contains(term) || (p.Email != null && p.Email.Contains(term)) || p.Username.Contains(term))
+            .OrderBy(p => p.Department != null && p.Department.Code == departmentCode ? 0 : 1)
             .ThenBy(p => p.DisplayName)
             .Take(maxTake)
             .Select(p => new DirectoryPerson
             {
                 Guid = p.GUID.ToString(),
                 DisplayName = p.DisplayName,
-                Email = p.Email,
+                Email = p.Email ?? string.Empty,
                 Username = p.Username,
             })
             .ToListAsync();

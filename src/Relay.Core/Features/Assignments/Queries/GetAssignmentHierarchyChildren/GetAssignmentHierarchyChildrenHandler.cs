@@ -1,3 +1,4 @@
+using Relay.Core.Features.Assignments.Queries.Links;
 using Relay.Core.Common.Messaging;
 using Relay.Core.Contracts.People;
 using Relay.Core.Contracts.Persistence;
@@ -11,18 +12,24 @@ using Relay.Core.Features.Assignments.Contracts.Queries.GetHierarchy;
 
 namespace Relay.Core.Features.Assignments.Queries.GetAssignmentHierarchyChildren;
 
-public class GetAssignmentHierarchyChildrenHandler(IUnitOfWork unitOfWork, IPeopleDirectory directory)
+public class GetAssignmentHierarchyChildrenHandler(
+    IUnitOfWork unitOfWork,
+    IPeopleDirectory directory,
+    IAssignmentVisibilityResolver visibility)
     : IRequestHandler<GetAssignmentHierarchyChildrenQuery, List<GetAssignmentHierarchyResponse>>
 {
     public async Task<List<GetAssignmentHierarchyResponse>> Handle(
         GetAssignmentHierarchyChildrenQuery request,
         CancellationToken cancellationToken)
     {
-        var db = await unitOfWork.AssignmentRepository.GetHierarchyChildrenAsync(request.Id);
+        var context = await visibility.ForAssignmentAsync(request.Id, cancellationToken);
+        var db = await unitOfWork.AssignmentRepository.GetHierarchyChildrenAsync(request.Id, context);
         if (db.Count == 0)
             return [];
 
-        return [.. await Task.WhenAll(db.Select(x => MapAssignmentToHierarchyResponse(x, request.UserGuid)))];
+        List<GetAssignmentHierarchyResponse> nodes = [.. await Task.WhenAll(db.Select(x => MapAssignmentToHierarchyResponse(x, request.UserGuid)))];
+        await unitOfWork.AssignmentRepository.FillLinkCountsAsync(nodes, r => r.Id, (r, n) => r.LinkCount = n, cancellationToken);
+        return nodes;
     }
 
     private async Task<GetAssignmentHierarchyResponse> MapAssignmentToHierarchyResponse(AssignmentHierarchyNode db, string userGuid)
@@ -42,6 +49,8 @@ public class GetAssignmentHierarchyChildrenHandler(IUnitOfWork unitOfWork, IPeop
             Name = db.Name,
             ParentId = db.ParentId,
             PercentFinished = db.PercentFinished,
+            DateStarted = db.DateStarted,
+            DateOfExpectedCompletion = db.DateOfExpectedCompletion,
             State = (GetAssignmentHierarchyStateResponse)db.State,
             CanEdit = canEditData.Item1,
             CanEditTooltip = canEditData.Item2

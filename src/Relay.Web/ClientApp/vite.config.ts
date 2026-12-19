@@ -3,15 +3,14 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
 
-// Under Aspire the BFF proxies page requests here, so the browser stays on the BFF origin.
-// Run standalone (npm run dev) the proxy below sends API and auth calls to the BFF instead.
+
+
 const bffTarget = process.env.BFF_URL ?? 'https://localhost:7203';
 
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: Number(process.env.PORT ?? 5173),
-    strictPort: true,
+    port: 5173,
     proxy: {
       '/bff': { target: bffTarget, secure: false },
       '/api': { target: bffTarget, secure: false },
@@ -21,7 +20,9 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    sourcemap: true,
+    // 'hidden': the .map files are written for local debugging but the bundle carries no sourceMappingURL
+    // comment; the Docker image deletes them (they were served before sign-in).
+    sourcemap: 'hidden',
   },
   test: {
     environment: 'jsdom',

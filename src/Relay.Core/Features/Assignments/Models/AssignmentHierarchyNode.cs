@@ -13,6 +13,8 @@ public sealed class AssignmentHierarchyNode
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public int PercentFinished { get; set; }
+    public DateTime DateStarted { get; set; }
+    public DateTime DateOfExpectedCompletion { get; set; }
     public State State { get; set; }
     public bool HasChildren { get; set; }
     public State? ParentState { get; set; }

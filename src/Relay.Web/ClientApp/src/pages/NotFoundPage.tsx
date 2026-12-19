@@ -1,14 +1,19 @@
-import { Button, Stack, Typography } from '@mui/material';
+import LinkOffRoundedIcon from '@mui/icons-material/LinkOffRounded';
+import { Button } from '@mui/material';
 import { Link } from 'react-router';
+import { Unavailable } from '../components/Unavailable';
 
 export function NotFoundPage() {
   return (
-    <Stack spacing={2} alignItems="center" sx={{ mt: 8 }}>
-      <Typography variant="h3">404</Typography>
-      <Typography color="text.secondary">Stránka nebyla nalezena.</Typography>
-      <Button component={Link} to="/" variant="outlined">
-        Zpět na úvod
-      </Button>
-    </Stack>
+    <Unavailable
+      icon={LinkOffRoundedIcon}
+      title="Page not found"
+      message="The link may be incomplete, or the page has moved."
+      action={
+        <Button component={Link} to="/" variant="contained">
+          Go to the home page
+        </Button>
+      }
+    />
   );
 }

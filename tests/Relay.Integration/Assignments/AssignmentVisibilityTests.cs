@@ -44,10 +44,15 @@ public sealed class AssignmentVisibilityTests(DatabaseFixture fixture) : Integra
         (_ownA, _otherA, _involvedB, _otherB, _respA) = (ownA.Id, otherA.Id, involvedB.Id, otherB.Id, respA.Id);
     }
 
-    private static Assignment Root(Guid createdBy, string code, string path, int departmentId, Guid? responsible = null, int year = 2026)
+    // The seed lives in the current year: an open task of a year now over also shows in the year that
+    // has begun (AssignmentYear.RunsIn), so a fixed 2026 seed would turn up in the 2027 list from 1 January.
+    private static readonly int ThisYear = DateTime.Today.Year;
+
+    private static Assignment Root(Guid createdBy, string code, string path, int departmentId, Guid? responsible = null, int? year = null)
     {
-        var a = Assignment.Create(createdBy, code, "", year, 1, null, null,
-            new DateTime(year, 1, 1), new DateTime(year, 12, 31), 0, DateTime.UtcNow,
+        var y = year ?? ThisYear;
+        var a = Assignment.Create(createdBy, code, "", y, 1, null, null,
+            new DateTime(y, 1, 1), new DateTime(y, 12, 31), 0, DateTime.UtcNow,
             responsibleGuid: responsible);
         a.AssignHierarchyPath(HierarchyId.Parse(path));
         a.AssignCode(code);
@@ -56,7 +61,7 @@ public sealed class AssignmentVisibilityTests(DatabaseFixture fixture) : Integra
     }
 
     private static AssignmentGridFilters GridFor(int departmentId)
-        => new() { Year = 2026, DepartmentId = departmentId, Skip = 0, Take = 100 };
+        => new() { Year = ThisYear, DepartmentId = departmentId, Skip = 0, Take = 100 };
 
     [Fact]
     public async Task DepartmentScopedViewer_SeesTheWholeDepartment_RegardlessOfInvolvement()
@@ -65,12 +70,13 @@ public sealed class AssignmentVisibilityTests(DatabaseFixture fixture) : Integra
         var repo = new AssignmentRepository(ctx);
 
         var result = await repo.GetPrimaryByYearWithIncludesAsync(
-            GridFor(_departmentA), new AssignmentViewer(_viewer, HasDepartmentScope: true));
+            GridFor(_departmentA),
+            await repo.LoadVisibilityContextAsync(new AssignmentViewer(_viewer, HasDepartmentScope: true), TestContext.Current.CancellationToken));
 
         var ids = result.Items.Select(i => i.Assignment.Id).ToList();
         ids.ShouldContain(_ownA);
         ids.ShouldContain(_otherA);
-        ids.ShouldNotContain(_involvedB);
+        ids.ShouldContain(_involvedB); // involvement is department-independent
         ids.ShouldNotContain(_otherB);
     }
 
@@ -81,7 +87,8 @@ public sealed class AssignmentVisibilityTests(DatabaseFixture fixture) : Integra
         var repo = new AssignmentRepository(ctx);
 
         var result = await repo.GetPrimaryByYearWithIncludesAsync(
-            GridFor(_departmentA), new AssignmentViewer(_viewer, HasDepartmentScope: false));
+            GridFor(_departmentA),
+            await repo.LoadVisibilityContextAsync(new AssignmentViewer(_viewer, HasDepartmentScope: false), TestContext.Current.CancellationToken));
 
         var ids = result.Items.Select(i => i.Assignment.Id).ToList();
         ids.ShouldContain(_ownA);
@@ -112,20 +119,20 @@ public sealed class AssignmentVisibilityTests(DatabaseFixture fixture) : Integra
     {
         await using var ctx = CreateContext();
 
-        var nextYear = Root(_viewer, "10 27 001", "/6/", _departmentA, year: 2027);
+        var nextYear = Root(_viewer, "10 27 001", "/6/", _departmentA, year: ThisYear + 1);
         ctx.Assignments.Add(nextYear);
         await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var repo = new AssignmentRepository(ctx);
 
         var thisYear = await repo.GetPersonalAssignments(
-            new PersonalAssignmentsFilter { PersonGuid = _viewer, YearFilter = 2026, Skip = 0, Take = 100 });
+            new PersonalAssignmentsFilter { PersonGuid = _viewer, YearFilter = ThisYear, Skip = 0, Take = 100 });
         var thisYearIds = thisYear.Items.Select(a => a.Id).ToList();
         thisYearIds.ShouldContain(_ownA);
         thisYearIds.ShouldNotContain(nextYear.Id);
 
         var following = await repo.GetPersonalAssignments(
-            new PersonalAssignmentsFilter { PersonGuid = _viewer, YearFilter = 2027, Skip = 0, Take = 100 });
+            new PersonalAssignmentsFilter { PersonGuid = _viewer, YearFilter = ThisYear + 1, Skip = 0, Take = 100 });
         var followingIds = following.Items.Select(a => a.Id).ToList();
         followingIds.ShouldContain(nextYear.Id);
         followingIds.ShouldNotContain(_ownA);

@@ -7,9 +7,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- **Domain names.** Unit is now Department, Centre is Section, and Manager function is Position,
-  across entities, tables, routes (`/api/v1/departments`, `/sections`, `/positions`), the client and
-  the mail templates. The migration history is squashed into one `InitialCreate`.
+- **Feature set.** Relay now carries everything of the last handover release, rebuilt on this
+  stack: My work (`/my-work`), teams, links between tasks and `#` refs in text, mentions with their
+  own notice, inline editing on the detail page, carry-over to the next year from the admin console
+  and the detail, review approval by level, per-task and app-wide notification switches, the mail
+  allow-list in the admin console, the in-app manual, the print report, and the reworked dashboard,
+  lists and hierarchy view. The UI calls an assignment a task.
+- **Domain names.** Unit is now Department, Centre is Section, Manager function is Position and
+  Group is Team, across entities, tables, routes (`/api/v1/departments`, `/sections`, `/positions`,
+  `/teams`), the client and the mail templates. The roles on a task are Responsible, Solver,
+  Coworker and Informed. The migration history is squashed into one `InitialCreate`, so an existing
+  local database has to be re-seeded.
+- **Departments.** Membership is managed in the app, from the person page and from a department's
+  Members panel. A super admin assigns anyone anywhere and moves people between departments; a
+  department admin adds and removes people in their own department only. Someone in no department
+  sees only the tasks they are on, gets a banner saying so, and can't create top-level tasks.
+- **Working days** come from the `Calendar` configuration: Monday to Friday with no holidays by
+  default, and an optional built-in Czech set.
 - **People.** Sign-in is the source of truth. Each sign-in upserts the person's name, email and
   username from the token, keyed by `sub`. Department membership is managed in the app, and the API
   adds it as a claim. The people picker searches the local `People` table, with a short cache in
@@ -24,8 +38,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   and Newtonsoft.Json are gone. OpenAPI and Scalar are served in Development only.
 - **Packages** are managed centrally in `Directory.Packages.props`, with transitive pinning for
   vulnerable dependencies.
-- **Text.** Code identifiers, server messages, enum labels and mail templates are in English.
-  Client UI copy moves with the upcoming i18n work.
+- **Text.** The client, server messages, mail templates and tests are in English. Dates show as
+  `30 Jun 2026`, and names sort by invariant rules on the server like they do in the client.
+- **Exports.** CSV files are comma-separated with ISO dates (`2026-07-01`) and invariant numbers,
+  still UTF-8 with a BOM. XLSX date cells use the same ISO pattern.
+- **API.** A section's and a category's name come as `name`; they were `milName` and `catName`.
 - Detailed EF errors and sensitive-data logging are on in Development only. They used to be on
   everywhere.
 

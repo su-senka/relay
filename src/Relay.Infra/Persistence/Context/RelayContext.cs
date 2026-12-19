@@ -9,6 +9,9 @@ public class RelayContext : DbContext, IWopiLockDbContext
 {
     public const string ConnectionStringKey = "relaydb";
 
+    public RelayContext()
+    {
+    }
     public RelayContext(DbContextOptions<RelayContext> options) : base(options)
     {
     }
@@ -24,6 +27,10 @@ public class RelayContext : DbContext, IWopiLockDbContext
     public DbSet<Configuration> Configuration { get; set; }
     public DbSet<AssignmentPerson> AssignmentPeople { get; set; }
     public DbSet<AssignmentDepartment> AssignmentDepartments { get; set; }
+    public DbSet<AssignmentLink> AssignmentLinks => Set<AssignmentLink>();
+    public DbSet<AssignmentView> AssignmentViews => Set<AssignmentView>();
+    public DbSet<Team> Teams => Set<Team>();
+    public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
     public DbSet<Position> Positions { get; set; }
     public DbSet<Tag> Tags { get; set; }
     public DbSet<TaskUserNotification> TaskUserNotifications { get; set; }
@@ -50,18 +57,13 @@ public class RelayContext : DbContext, IWopiLockDbContext
         ConfigureDepartment(modelBuilder);
         ConfigureAssignmentPeople(modelBuilder);
         ConfigureAssignmentDepartment(modelBuilder);
+        ConfigureAssignmentLink(modelBuilder);
+        ConfigureAssignmentView(modelBuilder);
+        ConfigureTeam(modelBuilder);
         ConfigureTaskUserNotification(modelBuilder);
         ConfigureNotification(modelBuilder);
         ConfigureProfilePhoto(modelBuilder);
         ConfigureWopiLock(modelBuilder);
-
-        modelBuilder.Entity<Department>().HasData(
-            new Department { Id = 1, Code = 3255 }
-        );
-
-        modelBuilder.Entity<Configuration>().HasData(
-            new Configuration { Id = 1, DepartmentId = 1 }
-        );
     }
 
     private static void ConfigurePosition(ModelBuilder modelBuilder)
@@ -80,11 +82,13 @@ public class RelayContext : DbContext, IWopiLockDbContext
     private static void ConfigureDepartment(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Department>().HasKey(x => x.Id);
+        modelBuilder.Entity<Department>().HasIndex(x => x.Code).IsUnique();
     }
 
     private static void ConfigureReservedNumber(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<ReservedNumber>().HasKey(x => x.ReservationId);
+        modelBuilder.Entity<ReservedNumber>().HasIndex(x => new { x.DepartmentId, x.Year, x.Number }).IsUnique();
         modelBuilder.Entity<ReservedNumber>().HasOne(c => c.Department).WithMany(c => c.ReservedNumbers).HasForeignKey(x => x.DepartmentId);
         modelBuilder.Entity<ReservedNumber>().HasOne(o => o.Owner).WithMany(r => r.OwnedReservations).IsRequired().HasForeignKey(o => o.OwnerId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<ReservedNumber>().HasOne(c => c.Assignment).WithMany(x => x.UsedReservations).IsRequired(false).HasForeignKey(x => x.AssignmentId).OnDelete(DeleteBehavior.SetNull);
@@ -105,6 +109,7 @@ public class RelayContext : DbContext, IWopiLockDbContext
     private static void ConfigurePerson(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Person>().HasKey(x => x.GUID);
+        modelBuilder.Entity<Person>().Property(x => x.Email).HasMaxLength(256);
         modelBuilder.Entity<Person>().HasOne(x => x.Department).WithMany(x => x.Members).IsRequired(false).HasForeignKey(x => x.DepartmentId);
         modelBuilder.Entity<Person>().HasOne(x => x.Deputy).WithMany(x => x.Delegators).IsRequired(false).HasForeignKey(x => x.DeputyGuid).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Person>().HasMany(x => x.PinnedAssignments).WithMany(x => x.PinnedBy);
@@ -143,6 +148,59 @@ public class RelayContext : DbContext, IWopiLockDbContext
         modelBuilder.Entity<AssignmentPerson>().HasKey(x => x.Id);
         modelBuilder.Entity<AssignmentPerson>().HasOne(x => x.Person).WithMany(x => x.AssignmentPeople).HasForeignKey(c => c.PersonGuid);
         modelBuilder.Entity<AssignmentPerson>().HasOne(x => x.Assignment).WithMany(x => x.AssignmentPeople).HasForeignKey(c => c.AssignmentId);
+    }
+
+    /// <summary>
+    /// "Related to": one row per pair, lower id first. SQL Server allows
+    /// only one cascading path from Assignments, so neither key cascades in the database. The app deletes
+    /// softly (the query filter below hides a deleted end's links); a hard delete through
+    /// <c>AssignmentRepository.RemoveAsync</c> removes them.
+    /// </summary>
+    private static void ConfigureAssignmentLink(ModelBuilder modelBuilder)
+    {
+        var link = modelBuilder.Entity<AssignmentLink>();
+        link.ToTable("AssignmentLinks", t => t.HasCheckConstraint("CK_AssignmentLinks_Order", "[AssignmentAId] < [AssignmentBId]"));
+        link.HasKey(x => x.Id);
+        link.HasOne(x => x.AssignmentA).WithMany().HasForeignKey(x => x.AssignmentAId).OnDelete(DeleteBehavior.ClientCascade);
+        link.HasOne(x => x.AssignmentB).WithMany().HasForeignKey(x => x.AssignmentBId).OnDelete(DeleteBehavior.ClientCascade);
+        link.HasIndex(x => new { x.AssignmentAId, x.AssignmentBId, x.Kind }).IsUnique();
+        link.HasIndex(x => x.AssignmentBId);
+        link.Property(x => x.Kind).HasConversion<int>();
+        // A soft-deleted end hides the link, as it hides the task.
+        link.HasQueryFilter(x => x.AssignmentA.DeletedAtUtc == null && x.AssignmentB.DeletedAtUtc == null);
+    }
+
+    /// <summary>
+    /// My work's "Viewed". No key to People: a person is read from
+    /// the directory and may have no row there, as the change log's actor has none.
+    /// </summary>
+    private static void ConfigureAssignmentView(ModelBuilder modelBuilder)
+    {
+        var view = modelBuilder.Entity<AssignmentView>();
+        view.ToTable("AssignmentViews");
+        view.HasKey(x => new { x.PersonGuid, x.AssignmentId });
+        view.HasOne(x => x.Assignment).WithMany().HasForeignKey(x => x.AssignmentId).OnDelete(DeleteBehavior.Cascade);
+        view.HasIndex(x => new { x.PersonGuid, x.LastViewedAtUtc });
+        view.HasQueryFilter(x => x.Assignment.DeletedAtUtc == null);
+    }
+
+    /// <summary>"Teams". A name is unique within its department.</summary>
+    private static void ConfigureTeam(ModelBuilder modelBuilder)
+    {
+        var team = modelBuilder.Entity<Team>();
+        team.ToTable("Teams");
+        team.HasKey(x => x.Id);
+        team.Property(x => x.Name).HasMaxLength(Team.NameLength);
+        team.Property(x => x.Description).HasMaxLength(Team.DescriptionLength);
+        team.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+        team.HasIndex(x => new { x.DepartmentId, x.Name }).IsUnique();
+
+        var member = modelBuilder.Entity<TeamMember>();
+        member.ToTable("TeamMembers");
+        member.HasKey(x => new { x.TeamId, x.PersonGuid });
+        member.HasOne(x => x.Team).WithMany(x => x.Members).HasForeignKey(x => x.TeamId).OnDelete(DeleteBehavior.Cascade);
+        member.HasOne(x => x.Person).WithMany().HasForeignKey(x => x.PersonGuid).OnDelete(DeleteBehavior.Restrict);
+        member.HasIndex(x => x.PersonGuid);
     }
 
     private static void ConfigureTaskUserNotification(ModelBuilder modelBuilder)
@@ -208,10 +266,13 @@ public class RelayContext : DbContext, IWopiLockDbContext
         modelBuilder.Entity<Assignment>().HasOne(c => c.Category).WithMany(a => a.Assignments).HasForeignKey(c => c.CategoryId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<Assignment>().HasOne(c => c.CreatedBy).WithMany(x => x.CreatedAssignments).IsRequired().HasForeignKey(x => x.CreatedByGuid).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Assignment>().HasOne(x => x.Responsible).WithMany().IsRequired().HasForeignKey(x => x.ResponsibleGuid).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Assignment>().HasOne(x => x.Position).WithMany().HasForeignKey(x => x.PositionId).IsRequired(false).OnDelete(DeleteBehavior.ClientSetNull);
         modelBuilder.Entity<Assignment>().HasOne(x => x.PrimaryDepartment).WithMany(u => u.PrimaryAssignments).IsRequired().HasForeignKey(x => x.PrimaryDepartmentId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Assignment>().HasOne(x => x.Parent).WithMany(a => a.Subordinates).HasForeignKey(x => x.ParentId).IsRequired(false);
         modelBuilder.Entity<Assignment>().Property(h => h.HierarchyPath).HasColumnType("hierarchyid");
         modelBuilder.Entity<Assignment>().HasIndex(e => e.HierarchyPath).IsUnique();
+        // Reopening a task finds what its cancel carried along; null for nearly every row.
+        modelBuilder.Entity<Assignment>().HasIndex(e => e.CanceledByAncestorId).HasFilter("[CanceledByAncestorId] IS NOT NULL");
 
         // Codes are unique among live assignments only: soft-deleting one returns its number
         // to the department/year sequence so a transfer can reuse the slot.
@@ -224,8 +285,17 @@ public class RelayContext : DbContext, IWopiLockDbContext
             .Property(x => x.RowVersion)
             .IsRowVersion();
 
+        // Locks are rare by design, so the lock-root fetch that every visibility-filtered read
+        // performs is a tiny filtered-index scan rather than a pass over the whole table.
+        modelBuilder.Entity<Assignment>()
+            .HasIndex(x => x.LockedAtUtc)
+            .HasFilter("[LockedAtUtc] IS NOT NULL");
+
         // Soft delete is an update, not a row removal, so temporal history keeps the pre-deletion
         // version. Audit and reconstruction reads must opt out with IgnoreQueryFilters.
         modelBuilder.Entity<Assignment>().HasQueryFilter(a => a.DeletedAtUtc == null);
+        // Priorita is no longer used. The column stays, as a
+        // shadow property, so legacy values survive and the change can be undone; new rows get 0.
+        modelBuilder.Entity<Assignment>().Property<int>("Priority");
     }
 }

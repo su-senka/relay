@@ -21,10 +21,10 @@ public static class FileNameSanitizer
     public static string Sanitize(string fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName))
-            throw new ArgumentException("A file name is required.", nameof(fileName));
+            throw new ArgumentException("The file name is required.", nameof(fileName));
 
         if (fileName.Contains('/') || fileName.Contains('\\'))
-            throw new ArgumentException("A file name must not contain / or \\.", nameof(fileName));
+            throw new ArgumentException("The file name can't contain / or \\.", nameof(fileName));
 
         var ext = Path.GetExtension(fileName);
         var stem = Path.GetFileNameWithoutExtension(fileName);
@@ -40,11 +40,11 @@ public static class FileNameSanitizer
 
         if (string.IsNullOrEmpty(stem))
             throw new ArgumentException(
-                $"The file name '{fileName}' contains no valid characters.", nameof(fileName));
+                $"The file name '{fileName}' has no valid characters.", nameof(fileName));
 
         if (ReservedNames.Contains(stem))
             throw new ArgumentException(
-                $"The file name '{fileName}' is reserved by the system and cannot be used.",
+                $"The file name '{fileName}' is a reserved system name and can't be used.",
                 nameof(fileName));
 
         var sanitized = stem + ext;

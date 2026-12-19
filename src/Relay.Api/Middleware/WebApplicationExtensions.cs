@@ -7,6 +7,7 @@ using Relay.Core.Contracts.FileStorage.Exceptions;
 using Relay.Core.Extensions;
 using Relay.Core.Features.Assignments.Exceptions;
 using Relay.Core.Features.Attachments.Exceptions;
+using Relay.Core.Features.Reservations.Exceptions;
 
 namespace Relay.Api.Middleware;
 
@@ -106,6 +107,63 @@ public static class WebApplicationExtensions
                     logger.LogWarning(exception, "Assignment storage integrity conflict");
                     break;
 
+                case LookupInUseException:
+                    statusCode = StatusCodes.Status409Conflict;
+                    problemDetails = new ProblemDetails
+                    {
+                        Status = statusCode,
+                        Title = "Can't delete the item",
+                        Detail = "Tasks use this item, so it can't be deleted.",
+                        Type = "https://tools.ietf.org/html/rfc7231#section-6.5.8",
+                        Instance = context.Request.Path,
+                        Extensions =
+                        {
+                            ["traceId"] = traceId,
+                            ["errorCode"] = "LOOKUP_IN_USE"
+                        }
+                    };
+
+                    logger.LogWarning(exception, "Attempted to delete a lookup that tasks use");
+                    break;
+
+                case ReservationUsedException:
+                    statusCode = StatusCodes.Status409Conflict;
+                    problemDetails = new ProblemDetails
+                    {
+                        Status = statusCode,
+                        Title = "Can't change the reservation",
+                        Detail = "A task already uses the reserved number, so the reservation can't change.",
+                        Type = "https://tools.ietf.org/html/rfc7231#section-6.5.8",
+                        Instance = context.Request.Path,
+                        Extensions =
+                        {
+                            ["traceId"] = traceId,
+                            ["errorCode"] = "RESERVATION_USED"
+                        }
+                    };
+
+                    logger.LogWarning(exception, "Attempted to change a used reservation");
+                    break;
+
+                case ReservedNumberTakenException:
+                    statusCode = StatusCodes.Status409Conflict;
+                    problemDetails = new ProblemDetails
+                    {
+                        Status = statusCode,
+                        Title = "Can't reserve the number",
+                        Detail = "A task or another reservation already has this number this year.",
+                        Type = "https://tools.ietf.org/html/rfc7231#section-6.5.8",
+                        Instance = context.Request.Path,
+                        Extensions =
+                        {
+                            ["traceId"] = traceId,
+                            ["errorCode"] = "NUMBER_TAKEN"
+                        }
+                    };
+
+                    logger.LogWarning(exception, "Attempted to reserve a number that is already taken");
+                    break;
+
                 case CannotUnsharePrimaryDepartmentException:
                     statusCode = StatusCodes.Status409Conflict;
                     problemDetails = new ProblemDetails
@@ -145,13 +203,34 @@ public static class WebApplicationExtensions
                         concurrencyException.AssignmentId);
                     break;
 
+                case AssignmentFieldConflictException fieldConflict:
+                    statusCode = StatusCodes.Status409Conflict;
+                    problemDetails = new ProblemDetails
+                    {
+                        Status = statusCode,
+                        Title = "Field changed meanwhile",
+                        Detail = "Someone changed this field since you started editing it.",
+                        Type = "https://tools.ietf.org/html/rfc7231#section-6.5.8",
+                        Instance = context.Request.Path,
+                        Extensions =
+                        {
+                            ["traceId"] = traceId,
+                            ["errorCode"] = "ASSIGNMENT_FIELD_CONFLICT",
+                            ["current"] = fieldConflict.Current,
+                        }
+                    };
+
+                    logger.LogInformation("Inline edit of assignment {AssignmentId} started from an old value of {Fields}",
+                        fieldConflict.AssignmentId, string.Join(", ", fieldConflict.Current.Keys));
+                    break;
+
                 case OpenChildrenException openChildrenEx:
                     statusCode = StatusCodes.Status422UnprocessableEntity;
                     problemDetails = new ProblemDetails
                     {
                         Status = statusCode,
-                        Title = "The assignment cannot be closed",
-                        Detail = "A parent assignment cannot be closed while any of its sub-assignments is still open.",
+                        Title = "Can't complete the task",
+                        Detail = "A parent task can't be completed until all its sub-tasks are completed or canceled.",
                         Type = "https://tools.ietf.org/html/rfc4918#section-11.2",
                         Instance = context.Request.Path,
                         Extensions =
@@ -161,8 +240,88 @@ public static class WebApplicationExtensions
                         }
                     };
 
-                    logger.LogWarning("Attempted to close assignment {AssignmentId} with open subordinate tasks",
+                    logger.LogWarning("Attempted to close assignment {AssignmentId} with open sub-tasks",
                         openChildrenEx.AssignmentId);
+                    break;
+
+                case AssignmentNumbersExhaustedException exhaustedEx:
+                    statusCode = StatusCodes.Status409Conflict;
+                    problemDetails = new ProblemDetails
+                    {
+                        Status = statusCode,
+                        Title = "No free task number",
+                        Detail = $"Department {exhaustedEx.DepartmentCode} has no free task number left for {exhaustedEx.Year} (1–999).",
+                        Type = "https://tools.ietf.org/html/rfc7231#section-6.5.8",
+                        Instance = context.Request.Path,
+                        Extensions =
+                        {
+                            ["traceId"] = traceId,
+                            ["errorCode"] = "NUMBERS_EXHAUSTED"
+                        }
+                    };
+
+                    logger.LogWarning("Department {DepartmentCode} has no free assignment number in {Year}",
+                        exhaustedEx.DepartmentCode, exhaustedEx.Year);
+                    break;
+
+                case TransferNotAllowedException transferEx:
+                    statusCode = StatusCodes.Status422UnprocessableEntity;
+                    problemDetails = new ProblemDetails
+                    {
+                        Status = statusCode,
+                        Title = "Can't carry over the task",
+                        Detail = transferEx.Message,
+                        Type = "https://tools.ietf.org/html/rfc4918#section-11.2",
+                        Instance = context.Request.Path,
+                        Extensions =
+                        {
+                            ["traceId"] = traceId,
+                            ["errorCode"] = "TRANSFER_NOT_ALLOWED"
+                        }
+                    };
+
+                    logger.LogWarning("Refused to transfer assignment {AssignmentId}: {Reason}",
+                        transferEx.AssignmentId, transferEx.Message);
+                    break;
+
+                case AncestorCanceledException ancestorCanceledEx:
+                    statusCode = StatusCodes.Status422UnprocessableEntity;
+                    problemDetails = new ProblemDetails
+                    {
+                        Status = statusCode,
+                        Title = "The parent task is canceled",
+                        Detail = "The parent task is canceled.",
+                        Type = "https://tools.ietf.org/html/rfc4918#section-11.2",
+                        Instance = context.Request.Path,
+                        Extensions =
+                        {
+                            ["traceId"] = traceId,
+                            ["errorCode"] = "ANCESTOR_CANCELED"
+                        }
+                    };
+
+                    logger.LogWarning("Refused a change under a canceled ancestor of assignment {AssignmentId}",
+                        ancestorCanceledEx.AssignmentId);
+                    break;
+
+                case ParentNotOngoingException parentNotOngoingEx:
+                    statusCode = StatusCodes.Status422UnprocessableEntity;
+                    problemDetails = new ProblemDetails
+                    {
+                        Status = statusCode,
+                        Title = "The parent task isn't ongoing",
+                        Detail = "A sub-task can be added or reopened only while its parent task is ongoing.",
+                        Type = "https://tools.ietf.org/html/rfc4918#section-11.2",
+                        Instance = context.Request.Path,
+                        Extensions =
+                        {
+                            ["traceId"] = traceId,
+                            ["errorCode"] = "PARENT_NOT_ONGOING"
+                        }
+                    };
+
+                    logger.LogWarning("Refused a sub-task change under a parent that is not in progress (assignment {AssignmentId})",
+                        parentNotOngoingEx.AssignmentId);
                     break;
 
                 case InvalidReviewTransitionException reviewEx:
@@ -171,7 +330,7 @@ public static class WebApplicationExtensions
                     {
                         Status = statusCode,
                         Title = "Invalid review action",
-                        Detail = "This review action is not possible in the assignment's current state. Reload the assignment.",
+                        Detail = "This review action isn't possible in the task's current state. Reload the task.",
                         Type = "https://tools.ietf.org/html/rfc4918#section-11.2",
                         Instance = context.Request.Path,
                         Extensions =
@@ -267,6 +426,13 @@ public static class WebApplicationExtensions
                         storageProvisioningEx.Folder);
                     break;
 
+                // The browser navigated away or closed the tab: nothing failed, and nobody reads the reply.
+                case OperationCanceledException when context.RequestAborted.IsCancellationRequested:
+                    statusCode = StatusCodes.Status499ClientClosedRequest;
+                    problemDetails = new ProblemDetails { Status = statusCode, Title = "Client closed request" };
+                    logger.LogDebug("Request {Path} cancelled by the client", context.Request.Path);
+                    break;
+
                 default:
                     statusCode = StatusCodes.Status500InternalServerError;
                     problemDetails = new ProblemDetails
@@ -288,7 +454,9 @@ public static class WebApplicationExtensions
 
             context.Response.StatusCode = statusCode;
 
-            await context.Response.WriteAsJsonAsync(problemDetails);
+            // By runtime type: as the declared ProblemDetails, a validation problem loses its errors.
+            await context.Response.WriteAsJsonAsync(problemDetails, problemDetails.GetType(),
+                options: null, contentType: "application/problem+json");
         });
     }
 }

@@ -1,6 +1,6 @@
 {
   "name": "Relay",
-  "image": "mcr.microsoft.com/devcontainers/dotnet:2-10.0-noble",
+  "image": "mcr.microsoft.com/devcontainers/dotnet:2-11.0",
   "features": {
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/devcontainers/features/node:1": { "version": "22" }

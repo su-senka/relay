@@ -19,8 +19,8 @@ public sealed class ReviewAssignmentHandlerTests
     {
         var repo = Substitute.For<IAssignmentRepository>();
         repo.GetByIdWithIncludesAsync(assignment.Id).Returns(assignment);
-        repo.AnySubordinatesAsync(assignment.Id).Returns(hasChildren);
-        repo.AnyUnclosedSubsAsync(assignment.Id).Returns(hasUnclosedChildren);
+        repo.HasChildrenAsync(assignment.Id).Returns(hasChildren);
+        repo.AnyOpenSubordinatesAsync(assignment.Id).Returns(hasUnclosedChildren);
 
         var uow = Substitute.For<IUnitOfWork>();
         uow.AssignmentRepository.Returns(repo);

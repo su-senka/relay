@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 
-import { APP_NAME } from '../lib/appInfo';
+const appName = 'Relay';
+
 
 export function useDocumentTitle(title: string) {
   useEffect(() => {
-    document.title = `${title} – ${APP_NAME}`;
+    document.title = `${title} – ${appName}`;
     return () => {
-      document.title = APP_NAME;
+      document.title = appName;
     };
   }, [title]);
 }

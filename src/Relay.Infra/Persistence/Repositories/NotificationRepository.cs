@@ -10,13 +10,13 @@ public class NotificationRepository(RelayContext context) : INotificationReposit
 {
     private const int MaxUnreadResults = 100;
 
-    public async Task<List<Notification>> GetUnreadAsync(Guid userId)
+    public async Task<List<NotificationView>> GetUnreadAsync(Guid userId)
     {
-        return await context.Notifications
+        return await ToViews(context.Notifications
             .Where(x => x.UserId == userId && x.ReadAt == null)
             .OrderByDescending(x => x.CreatedAt)
             .ThenByDescending(x => x.Id)
-            .Take(MaxUnreadResults)
+            .Take(MaxUnreadResults))
             .ToListAsync();
     }
 
@@ -26,7 +26,7 @@ public class NotificationRepository(RelayContext context) : INotificationReposit
             .CountAsync(x => x.UserId == userId && x.ReadAt == null);
     }
 
-    public async Task<List<Notification>> GetHistoryAsync(Guid userId, DateTime? beforeCreatedAt, int? beforeId, int take)
+    public async Task<List<NotificationView>> GetHistoryAsync(Guid userId, DateTime? beforeCreatedAt, int? beforeId, int take)
     {
         var query = context.Notifications.Where(x => x.UserId == userId);
 
@@ -36,17 +36,29 @@ public class NotificationRepository(RelayContext context) : INotificationReposit
                 x.CreatedAt < createdAt || (x.CreatedAt == createdAt && x.Id < id));
         }
 
-        return await query
+        return await ToViews(query
             .OrderByDescending(x => x.CreatedAt)
             .ThenByDescending(x => x.Id)
-            .Take(take + 1)
+            .Take(take + 1))
             .ToListAsync();
     }
 
+    // Only the task's code and name, never the whole task (its description can be large). A deleted
+    // task is filtered out of the join, so its name is null and the row falls back to the message.
+    private static IQueryable<NotificationView> ToViews(IQueryable<Notification> notifications) =>
+        notifications.Select(x => new NotificationView(
+            x.Id,
+            x.Type,
+            x.Message,
+            x.AssignmentId,
+            x.Assignment != null ? x.Assignment.Code : null,
+            x.Assignment != null ? x.Assignment.Name : null,
+            x.CreatedAt,
+            x.ReadAt));
+
     public async Task<IReadOnlyList<Guid>> TryAddForDispatchAsync(
         string? dispatchKey,
-        IReadOnlyCollection<Notification> notifications,
-        Func<IReadOnlyList<Guid>, (string Type, string Payload)>? sideEffectFactory = null)
+        IReadOnlyCollection<Notification> notifications)
     {
         if (notifications.Count == 0)
             return [];
@@ -55,7 +67,6 @@ public class NotificationRepository(RelayContext context) : INotificationReposit
         {
             await context.Notifications.AddRangeAsync(notifications);
             var allIds = notifications.Select(n => n.UserId).ToList();
-            StageSideEffect(sideEffectFactory, allIds);
             await context.SaveChangesAsync();
             return allIds;
         }
@@ -78,7 +89,6 @@ public class NotificationRepository(RelayContext context) : INotificationReposit
 
         await context.Notifications.AddRangeAsync(toInsert);
         var newIds = toInsert.Select(n => n.UserId).ToList();
-        var sideEffect = StageSideEffect(sideEffectFactory, newIds);
 
         try
         {
@@ -89,8 +99,6 @@ public class NotificationRepository(RelayContext context) : INotificationReposit
         {
             foreach (var n in toInsert)
                 context.Entry(n).State = EntityState.Detached;
-            if (sideEffect is not null)
-                context.Entry(sideEffect).State = EntityState.Detached;
 
             var persisted = (await context.Notifications
                     .Where(x => x.DispatchKey == dispatchKey)
@@ -103,24 +111,6 @@ public class NotificationRepository(RelayContext context) : INotificationReposit
 
             return [];
         }
-    }
-
-    private OutboxMessage? StageSideEffect(
-        Func<IReadOnlyList<Guid>, (string Type, string Payload)>? factory, IReadOnlyList<Guid> recipients)
-    {
-        if (factory is null)
-            return null;
-
-        var (type, payload) = factory(recipients);
-        var message = new OutboxMessage
-        {
-            CorrelationId = Guid.NewGuid(),
-            OccurredAtUtc = DateTime.UtcNow,
-            Type = type,
-            Payload = payload,
-        };
-        context.Outbox.Add(message);
-        return message;
     }
 
     public async Task<bool> MarkReadAsync(Guid userId, int id)

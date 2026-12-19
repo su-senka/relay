@@ -17,11 +17,13 @@ public class GetDeputyHandler(IUnitOfWork unitOfWork, IPeopleDirectory directory
 {
     public async Task<GetDeputyResponse> Handle(GetDeputyQuery request, CancellationToken cancellationToken)
     {
-        var person = await unitOfWork.PeopleRepository.GetByGuidAsync(request.UserGuid);
+        // Someone without a People row (not signed in yet, or not in Relay's data) has no
+        // deputy: 204, not the 500 the throwing GetByGuidAsync gave.
+        var person = await unitOfWork.PeopleRepository.FindByGuidAsync(request.UserGuid);
 
         PersonDto? deputyBo = null;
 
-        if (person.DeputyGuid != null)
+        if (person?.DeputyGuid != null)
         {
             var directoryPerson = await directory.GetPersonAsync((Guid)person.DeputyGuid);
             deputyBo = personsMapper.ToPersonDto(directoryPerson);

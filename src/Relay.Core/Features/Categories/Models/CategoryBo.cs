@@ -7,7 +7,7 @@ public class CategoryBo
     [JsonPropertyName("id")]
     public int Id { get; set; }
 
-    [JsonPropertyName("catName")]
+    [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 
     [JsonPropertyName("totalAss")]

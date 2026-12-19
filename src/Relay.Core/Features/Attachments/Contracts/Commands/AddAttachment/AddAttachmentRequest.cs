@@ -5,6 +5,7 @@ namespace Relay.Core.Features.Attachments.Contracts.Commands.AddAttachment;
 [Serializable]
 public class AddAttachmentRequest
 {
+    /// <summary>Ignored: the server sets the upload time (DATA-04).</summary>
     [JsonPropertyName("dateInserted")]
     public DateTime DateInserted { get; set; }
 

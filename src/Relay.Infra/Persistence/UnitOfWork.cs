@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Relay.Core.Contracts.Persistence;
 using Relay.Core.Contracts.Persistence.Repositories;
@@ -40,6 +41,16 @@ public class UnitOfWork(
     {
         return context.Database.BeginTransactionAsync(cancellationToken);
     }
+
+    public Task AcquireAllocationLockAsync(CancellationToken cancellationToken = default) =>
+        context.Database.ExecuteSqlRawAsync(
+            """
+            DECLARE @result int;
+            EXEC @result = sp_getapplock @Resource = N'assignment-allocation', @LockMode = 'Exclusive',
+                @LockOwner = 'Transaction', @LockTimeout = 15000;
+            IF @result < 0 THROW 50001, 'Timed out waiting for the assignment allocation lock.', 1;
+            """,
+            cancellationToken);
 
     public async Task BeginTransactionAsync()
     {

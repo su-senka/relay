@@ -31,14 +31,15 @@ export const positionsApi = {
 };
 
 export const peopleApi = {
-  search: async (value: string, maxResults = 10) =>
+  /** `primaryLocality`: a department code whose people come first (0 = no preference). */
+  search: async (value: string, maxResults = 10, primaryLocality = 0) =>
     (
       await http.get<{ people: PersonRef[] }>(
-        `/api/v1/people/search?value=${encodeURIComponent(value)}&maxResults=${maxResults}`,
+        `/api/v1/people/search?value=${encodeURIComponent(value)}&maxResults=${maxResults}&primaryLocality=${primaryLocality}`,
       )
     ).people,
 
-  
+
   getDeputy: async (userGuid: string): Promise<PersonRef | null> => {
     const response = await fetch(
       `/api/v1/people/deputy?userGuid=${encodeURIComponent(userGuid)}`,

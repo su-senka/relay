@@ -3,7 +3,9 @@ using Relay.Core.Common.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Relay.Core.Features.Categories.Commands.AddCategory;
+using Relay.Core.Features.Categories.Commands.DeleteCategory;
 using Relay.Core.Features.Categories.Commands.UpdateCategory;
+using Relay.Core.Features.Categories.Queries.CheckCategoryHasAssignments;
 using Relay.Core.Features.Categories.Queries.CheckCategoryNameExists;
 using Relay.Core.Features.Categories.Queries.GetAllCategories;
 using Relay.Core.Features.Categories.Contracts.Commands.AddCategory;
@@ -91,5 +93,24 @@ public class CategoriesV1Controller(IMediator mediator) : ControllerBase
         await mediator.Send(command, cancellationToken);
 
         return Ok();
+    }
+
+    [HttpGet("{id:int}/has-assignments")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<object>> HasAssignments([FromRoute] int id, CancellationToken cancellationToken)
+        => Ok(new { hasAssignments = await mediator.Send(new CheckCategoryHasAssignmentsQuery(id), cancellationToken) });
+
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult> Delete([FromRoute] int id, CancellationToken cancellationToken)
+    {
+        await mediator.Send(new DeleteCategoryCommand(id), cancellationToken);
+        return NoContent();
     }
 }

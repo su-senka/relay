@@ -6,17 +6,6 @@ namespace Relay.Core.Features.Assignments.Contracts.Queries.ListAssignments
         List<ListAssignmentsAssignmentResponse> Results,
         int Count);
 
-    public enum ListAssignmentsPriorityResponse
-    {
-        [Display(Name = "Unspecified")]
-        None = 0,
-        [Display(Name = "Low")]
-        Low = 1,
-        [Display(Name = "Normal")]
-        Normal = 2,
-        [Display(Name = "High")]
-        High = 3
-    }
 
     public enum ListAssignmentsStateResponse
     {
@@ -24,7 +13,7 @@ namespace Relay.Core.Features.Assignments.Contracts.Queries.ListAssignments
         Ongoing,
         [Display(Name = "Completed")]
         Completed,
-        [Display(Name = "Cancelled")]
+        [Display(Name = "Canceled")]
         Canceled
     }
 

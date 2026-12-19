@@ -11,7 +11,9 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Relay.Web.Auth;
 
-internal sealed class CookieOidcRefresher(IOptionsMonitor<OpenIdConnectOptions> oidcOptionsMonitor)
+internal sealed class CookieOidcRefresher(
+    IOptionsMonitor<OpenIdConnectOptions> oidcOptionsMonitor,
+    ILogger<CookieOidcRefresher> logger)
 {
     private readonly OpenIdConnectProtocolValidator _oidcTokenValidator = new()
     {
@@ -28,34 +30,60 @@ internal sealed class CookieOidcRefresher(IOptionsMonitor<OpenIdConnectOptions> 
         var oidcOptions = oidcOptionsMonitor.Get(oidcScheme);
 
         var now = oidcOptions.TimeProvider!.GetUtcNow();
-        var tolerance = TimeSpan.FromMinutes(5);
 
-        if (now + tolerance < accessTokenExpiration)
+        if (!TokenRefreshPolicy.IsDue(now, accessTokenExpiration))
         {
             return;
         }
 
-        var oidcConfiguration = await oidcOptions.ConfigurationManager!.GetConfigurationAsync(validateContext.HttpContext.RequestAborted);
-        var tokenEndpoint = oidcConfiguration.TokenEndpoint ?? throw new InvalidOperationException("Cannot refresh cookie. TokenEndpoint missing!");
+        OpenIdConnectConfiguration oidcConfiguration;
+        string refreshJson;
 
-        using var refreshResponse = await oidcOptions.Backchannel.PostAsync(tokenEndpoint,
-            new FormUrlEncodedContent(new Dictionary<string, string?>()
-            {
-                ["grant_type"] = "refresh_token",
-                ["client_id"] = oidcOptions.ClientId,
-                ["client_secret"] = oidcOptions.ClientSecret,
-                ["scope"] = string.Join(" ", oidcOptions.Scope),
-                ["refresh_token"] = validateContext.Properties.GetTokenValue("refresh_token"),
-            })
-        );
-
-        if (!refreshResponse.IsSuccessStatusCode)
+        try
         {
+            oidcConfiguration = await oidcOptions.ConfigurationManager!.GetConfigurationAsync(validateContext.HttpContext.RequestAborted);
+            var tokenEndpoint = oidcConfiguration.TokenEndpoint ?? throw new InvalidOperationException("Cannot refresh cookie. TokenEndpoint missing!");
+
+            using var refreshResponse = await oidcOptions.Backchannel.PostAsync(tokenEndpoint,
+                new FormUrlEncodedContent(new Dictionary<string, string?>()
+                {
+                    ["grant_type"] = "refresh_token",
+                    ["client_id"] = oidcOptions.ClientId,
+                    ["client_secret"] = oidcOptions.ClientSecret,
+                    ["scope"] = string.Join(" ", oidcOptions.Scope),
+                    ["refresh_token"] = validateContext.Properties.GetTokenValue("refresh_token"),
+                }),
+                validateContext.HttpContext.RequestAborted
+            );
+
+            if (!refreshResponse.IsSuccessStatusCode)
+            {
+                // 4xx: the session is gone (revoked, expired). 5xx: the identity provider is struggling.
+                if ((int)refreshResponse.StatusCode >= 500)
+                    throw new HttpRequestException($"Token endpoint answered {(int)refreshResponse.StatusCode}.", null, refreshResponse.StatusCode);
+
+                validateContext.RejectPrincipal();
+                return;
+            }
+
+            refreshJson = await refreshResponse.Content.ReadAsStringAsync(validateContext.HttpContext.RequestAborted);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException
+                                   && !validateContext.HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            // PERF-02: a short Keycloak or AD outage must not turn every request into a 500 while the
+            // current token is still valid. The next request tries the refresh again.
+            if (TokenRefreshPolicy.KeepOnFailure(now, accessTokenExpiration))
+            {
+                logger.LogWarning(ex, "Token refresh failed; the session continues with the current token, which is valid until {ExpiresAt}.", accessTokenExpiration);
+                return;
+            }
+
+            logger.LogWarning(ex, "Token refresh failed and the access token has expired; the session is rejected.");
             validateContext.RejectPrincipal();
             return;
         }
 
-        var refreshJson = await refreshResponse.Content.ReadAsStringAsync();
         var message = new OpenIdConnectMessage(refreshJson);
 
         var validationParameters = oidcOptions.TokenValidationParameters.Clone();

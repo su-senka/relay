@@ -4,10 +4,13 @@ using NSubstitute;
 using Shouldly;
 using Relay.Core.Common.Behaviors;
 using Relay.Core.Common.Security;
+using Relay.Core.Domain.Enums;
 using Relay.Core.Features.Assignments.Authorization;
 using Relay.Core.Features.Assignments.Commands.DeleteAssignment;
-using Relay.Core.Features.Assignments.Commands.EditAssignment;
-using Relay.Core.Features.Assignments.Contracts.Commands.EditAssignment;
+using Relay.Core.Features.Assignments.Commands.InlineEdit;
+using Relay.Core.Features.Assignments.Commands.Links;
+using Relay.Core.Contracts.Persistence;
+using Relay.Core.Features.Assignments.Contracts.Commands.InlineEdit;
 
 namespace Relay.Unit.Authorization;
 
@@ -118,13 +121,66 @@ public sealed class AssignmentAuthorizerTests
         principal.Principal.Returns(user);
         var service = Substitute.For<IAssignmentAuthorizationService>();
         service.CanEditAssignmentAsync(42, user).Returns(true);
-        var sut = new EditAssignmentAuthorizer(principal, service);
+        var sut = new InlineEditAuthorizer(principal, service);
 
-        var command = new EditAssignmentCommand(
-            new EditAssignmentRequest { Id = 42, Name = "x" },
-            Guid.NewGuid().ToString());
+        var command = new PatchAssignmentCommand(42, new PatchAssignmentRequest { Name = new("a", "x") });
 
         (await sut.AuthorizeAsync(command, CancellationToken.None)).IsAuthorized.ShouldBeTrue();
         await service.Received(1).CanEditAssignmentAsync(42, user);
+    }
+
+    [Fact]
+    public async Task Edit_RefusesAResponsibleChangeTheCallerMayNotMake()
+    {
+        var user = Authenticated();
+        var principal = Substitute.For<ICurrentUserPrincipal>();
+        principal.Principal.Returns(user);
+        var service = Substitute.For<IAssignmentAuthorizationService>();
+        service.CanEditAssignmentAsync(42, user).Returns(true);
+        var newOwner = Guid.NewGuid();
+        service.CanChangeResponsibleAsync(42, newOwner, user).Returns(false);
+        var sut = new InlineEditAuthorizer(principal, service);
+
+        var command = new PatchAssignmentCommand(42, new PatchAssignmentRequest { ResponsibleGuid = new(null, newOwner) });
+
+        (await sut.AuthorizeAsync(command, CancellationToken.None)).IsAuthorized.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Every_inline_edit_needs_the_right_to_edit()
+    {
+        var user = Authenticated();
+        var principal = Substitute.For<ICurrentUserPrincipal>();
+        principal.Principal.Returns(user);
+        var service = Substitute.For<IAssignmentAuthorizationService>();
+        service.CanEditAssignmentAsync(42, user).Returns(false);
+        var sut = new InlineEditAuthorizer(principal, service);
+        var ct = CancellationToken.None;
+
+        (await sut.AuthorizeAsync(new AddAssignmentPersonCommand(42, Guid.NewGuid(), Relationship.Informed), ct)).IsAuthorized.ShouldBeFalse();
+        (await sut.AuthorizeAsync(new RemoveAssignmentPersonCommand(42, Guid.NewGuid(), Relationship.Informed), ct)).IsAuthorized.ShouldBeFalse();
+        (await sut.AuthorizeAsync(new SetAssignmentSolverCommand(42, Guid.NewGuid()), ct)).IsAuthorized.ShouldBeFalse();
+        (await sut.AuthorizeAsync(new AddAssignmentTagCommand(42, "x"), ct)).IsAuthorized.ShouldBeFalse();
+        (await sut.AuthorizeAsync(new RemoveAssignmentTagCommand(42, 1), ct)).IsAuthorized.ShouldBeFalse();
+        (await sut.AuthorizeAsync(new AddAssignmentSectionCommand(42, 1), ct)).IsAuthorized.ShouldBeFalse();
+        (await sut.AuthorizeAsync(new RemoveAssignmentSectionCommand(42, 1), ct)).IsAuthorized.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_link_may_be_added_by_whoever_may_edit_either_task()
+    {
+        var user = Authenticated();
+        var principal = Substitute.For<ICurrentUserPrincipal>();
+        principal.Principal.Returns(user);
+        var service = Substitute.For<IAssignmentAuthorizationService>();
+        service.CanEditAssignmentAsync(1, user).Returns(false);
+        service.CanEditAssignmentAsync(2, user).Returns(true);
+        service.CanEditAssignmentAsync(3, user).Returns(false);
+        var sut = new AssignmentLinkAuthorizer(principal, service, Substitute.For<IUnitOfWork>());
+        var ct = CancellationToken.None;
+
+        (await sut.AuthorizeAsync(new AddAssignmentLinkCommand(1, 2), ct)).IsAuthorized.ShouldBeTrue();
+        (await sut.AuthorizeAsync(new AddAssignmentLinkCommand(2, 1), ct)).IsAuthorized.ShouldBeTrue();
+        (await sut.AuthorizeAsync(new AddAssignmentLinkCommand(1, 3), ct)).IsAuthorized.ShouldBeFalse();
     }
 }

@@ -16,4 +16,7 @@ public class GetSectionStatisticsSectionResponse
     public int TotalCompletedCount { get; set; }
 
     public int TotalLateCount { get; set; }
+
+    /// <summary>Canceled: left out of the card's rate.</summary>
+    public int TotalCanceledCount { get; set; }
 }

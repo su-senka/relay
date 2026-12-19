@@ -9,7 +9,7 @@ export function useMyDepartment() {
 
   return useQuery({
     queryKey: ['departments', 'of-user', personId],
-    queryFn: async () => (await departmentsApi.getUsersDepartment(personId!)).department ?? undefined,
+    queryFn: async () => (await departmentsApi.ofUser(personId!)).department ?? undefined,
     enabled: personId !== null,
     staleTime: 5 * 60_000,
   });

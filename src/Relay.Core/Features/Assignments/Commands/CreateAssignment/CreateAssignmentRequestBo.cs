@@ -2,7 +2,6 @@ namespace Relay.Core.Features.Assignments.Commands.CreateAssignment;
 
 public class CreateAssignmentRequestBo
 {
-    public string? Code { get; set; }
 
     public string CreatedByGuid { get; set; } = string.Empty;
     public DateTime DateStarted { get; set; } = DateTime.UtcNow;
@@ -20,6 +19,7 @@ public class CreateAssignmentRequestBo
     public string Description { get; set; } = string.Empty;
     public List<int> SectionIds { get; set; } = [];
     public string? ResponsibleGuid { get; set; }
+    public int? PositionId { get; set; }
     public List<string> SolverGuids { get; set; } = [];
     public List<string> CoworkerGuids { get; set; } = [];
     public List<string> InformedGuids { get; set; } = [];

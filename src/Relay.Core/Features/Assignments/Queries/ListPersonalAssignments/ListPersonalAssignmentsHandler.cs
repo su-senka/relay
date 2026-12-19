@@ -1,8 +1,10 @@
+using Relay.Core.Features.Assignments.Queries.Links;
 using Relay.Core.Common.Messaging;
 using Relay.Core.Contracts.People;
 using Relay.Core.Contracts.Persistence;
 using Relay.Core.Domain.Entities;
 using Relay.Core.Domain.Enums;
+using Relay.Core.Features.Assignments.Authorization;
 using Relay.Core.Features.Assignments.Models;
 using Relay.Core.Features.Categories.Models;
 using Relay.Core.Features.Sections.Models;
@@ -17,7 +19,8 @@ using Relay.Core.Features.Assignments.Contracts.Queries.ListPersonalAssignments;
 
 namespace Relay.Core.Features.Assignments.Queries.ListPersonalAssignments;
 
-public class ListPersonalAssignmentsHandler(IUnitOfWork unitOfWork, IPeopleDirectory directory)
+public class ListPersonalAssignmentsHandler(
+    IUnitOfWork unitOfWork, IPeopleDirectory directory, IAssignmentVisibilityResolver visibility)
     : IRequestHandler<ListPersonalAssignmentsQuery, ListPersonalAssignmentsResponse>
 {
     public async Task<ListPersonalAssignmentsResponse> Handle(
@@ -26,20 +29,36 @@ public class ListPersonalAssignmentsHandler(IUnitOfWork unitOfWork, IPeopleDirec
     {
         var filters = ToPersonalAssignmentsFilter(request.Request);
 
-        var result = await unitOfWork.AssignmentRepository.GetPersonalAssignments(filters);
+        var context = await visibility.ForCallerAsync(cancellationToken);
+        var result = await unitOfWork.AssignmentRepository.GetPersonalAssignments(filters, context);
 
-        List<AssignmentDetail> assignmentsBo = [.. await Task.WhenAll(result.Items.Select(MapAssignmentToAssignmentDetail))];
+        // A parent the reader cannot open keeps its code and name to itself (SEC-17).
+        var visibleParentIds = await unitOfWork.AssignmentRepository.GetVisibleIdsAsync(
+            result.Items.Select(a => a.ParentId).OfType<int>().Distinct().ToList(), context, cancellationToken);
 
+        var items = new List<ListPersonalAssignmentsAssignmentsResponse>(result.Items.Count);
+        foreach (var assignment in result.Items)
+        {
+            var item = ToListPersonalAssignmentsAssignmentsResponse(await MapAssignmentToAssignmentDetail(assignment));
+            var parentVisible = assignment.ParentId is int parentId && visibleParentIds.Contains(parentId);
+            item.ParentCode = parentVisible ? assignment.Parent?.Code : null;
+            item.ParentName = parentVisible ? assignment.Parent?.Name : null;
+            item.IsLocked = assignment.IsLocked;
+            item.CanceledByAncestor = assignment.CanceledByAncestorId is not null;
+            items.Add(item);
+        }
+
+        await unitOfWork.AssignmentRepository.FillLinkCountsAsync(items, r => r.Id, (r, n) => r.LinkCount = n, cancellationToken);
         return new ListPersonalAssignmentsResponse
         {
-            Items = assignmentsBo.Select(ToListPersonalAssignmentsAssignmentsResponse).ToList(),
+            Items = items,
             TotalCount = result.TotalCount,
             PageSize = result.PageSize,
             PageNumber = result.PageNumber
         };
     }
 
-    private static PersonalAssignmentsFilter ToPersonalAssignmentsFilter(ListPersonalAssingmentsRequest request)
+    internal static PersonalAssignmentsFilter ToPersonalAssignmentsFilter(ListPersonalAssingmentsRequest request)
         => new()
         {
             PersonGuid = request.PersonGuid,
@@ -55,7 +74,14 @@ public class ListPersonalAssignmentsHandler(IUnitOfWork unitOfWork, IPeopleDirec
             DateCompletedFrom = request.DateCompletedFrom,
             DateCompletedTo = request.DateCompletedTo,
             SelectedTags = request.SelectedTags ?? [],
+            TeamId = request.TeamId,
             AssignmentParticipation = request.AssignmentParticipation,
+            Picks = request.Picks,
+            Search = request.Search,
+            IncludeSubAssignments = request.IncludeSubAssignments,
+            CodePrefix = request.CodePrefix,
+            SortBy = request.SortBy,
+            SortDescending = request.SortDescending,
             Skip = request.Skip,
             Take = request.Take
         };
@@ -69,7 +95,6 @@ public class ListPersonalAssignmentsHandler(IUnitOfWork unitOfWork, IPeopleDirec
             Code = bo.Code,
             Name = bo.Name,
             State = (ListPersonalAssignmentsStateResponse)bo.State,
-            Priority = (ListPersonalAssignmentsPriorityResponse)bo.Priority,
             DateStarted = bo.DateStarted,
             DateOfExpectedCompletion = bo.DateOfExpectedCompletion,
             PercentFinished = bo.PercentFinished,
@@ -114,7 +139,6 @@ public class ListPersonalAssignmentsHandler(IUnitOfWork unitOfWork, IPeopleDirec
             DateStarted = source.DateStarted,
             DateOfExpectedCompletion = source.DateOfExpectedCompletion,
             PercentFinished = source.PercentFinished,
-            Priority = (PriorityBo)source.Priority,
             Level = source.Level,
             DateClosed = source.DateClosed,
             Description = source.Description,
@@ -140,8 +164,8 @@ public class ListPersonalAssignmentsHandler(IUnitOfWork unitOfWork, IPeopleDirec
         var informed = source.Where(x => x.Relationship == Relationship.Informed);
         foreach (var informedPerson in informed)
         {
-            var directoryPerson = await directory.GetPersonAsync(informedPerson.PersonGuid);
-            destination.Informed.Add(ToPersonDto(directoryPerson));
+            var personAd = await directory.GetPersonAsync(informedPerson.PersonGuid);
+            destination.Informed.Add(ToPersonDto(personAd));
         }
         return destination;
     }
@@ -151,8 +175,8 @@ public class ListPersonalAssignmentsHandler(IUnitOfWork unitOfWork, IPeopleDirec
         var coworkers = source.Where(x => x.Relationship == Relationship.Coworker);
         foreach (var coworker in coworkers)
         {
-            var directoryPerson = await directory.GetPersonAsync(coworker.PersonGuid);
-            destination.Coworkers.Add(ToPersonDto(directoryPerson));
+            var personAd = await directory.GetPersonAsync(coworker.PersonGuid);
+            destination.Coworkers.Add(ToPersonDto(personAd));
         }
         return destination;
     }
@@ -164,8 +188,8 @@ public class ListPersonalAssignmentsHandler(IUnitOfWork unitOfWork, IPeopleDirec
             destination.CreatedBy = new PersonDto { DisplayName = "Nenalezeno", Guid = Guid.Empty.ToString(), Username = "nenalezeno" };
             return destination;
         }
-        var createdByDirectoryPerson = await directory.GetPersonAsync(createdByGuid);
-        destination.CreatedBy = ToPersonDto(createdByDirectoryPerson);
+        var createdByPersonAd = await directory.GetPersonAsync(createdByGuid);
+        destination.CreatedBy = ToPersonDto(createdByPersonAd);
         return destination;
     }
 

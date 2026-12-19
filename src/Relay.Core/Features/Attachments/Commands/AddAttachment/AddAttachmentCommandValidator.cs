@@ -13,7 +13,7 @@ public class AddAttachmentCommandValidator : AbstractValidator<AddAttachmentComm
         RuleFor(x => x.File.Length)
             .GreaterThan(0)
             .When(x => x.File != null)
-            .WithMessage("File must not be empty");
+            .WithMessage("The file is empty (0 B) and can't be uploaded.");
 
         RuleFor(x => x.Metadata.AssignmentId)
             .GreaterThan(0)

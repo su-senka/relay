@@ -1,6 +1,7 @@
 using Relay.Core.Common.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Relay.Core.Contracts.Persistence;
+using Relay.Core.Features.Assignments.Authorization;
 using Relay.Core.Domain.Entities;
 using Relay.Core.Domain.Enums;
 using Relay.Core.Features.Assignments.Exceptions;
@@ -35,7 +36,7 @@ public class ReviewAssignmentHandler(
                 await ApplySubmitAsync(assignment);
                 break;
             case ReviewAction.Approve:
-                ApplyApprove(assignment, now);
+                await ApplyApproveAsync(assignment, now);
                 break;
             case ReviewAction.Reject:
                 ApplyReject(assignment);
@@ -60,27 +61,20 @@ public class ReviewAssignmentHandler(
 
     private async Task ApplySubmitAsync(Assignment assignment)
     {
-        if (assignment.State != State.Ongoing)
+        if (!await ReviewReadiness.CanBeSubmittedAsync(unitOfWork.AssignmentRepository, assignment))
             throw new InvalidReviewTransitionException(assignment.Id, assignment.State, "submitted for review");
-
-        var hasChildren = await unitOfWork.AssignmentRepository.AnySubordinatesAsync(assignment.Id);
-        if (hasChildren)
-        {
-            if (await unitOfWork.AssignmentRepository.AnyUnclosedSubsAsync(assignment.Id))
-                throw new InvalidReviewTransitionException(assignment.Id, assignment.State, "submitted for review");
-        }
-        else if (assignment.PercentFinished != 100)
-        {
-            throw new InvalidReviewTransitionException(assignment.Id, assignment.State, "submitted for review");
-        }
 
         assignment.SubmitForReview();
     }
 
-    private static void ApplyApprove(Assignment assignment, DateTime now)
+    private async Task ApplyApproveAsync(Assignment assignment, DateTime now)
     {
         if (assignment.State != State.InReview)
             throw new InvalidReviewTransitionException(assignment.Id, assignment.State, "approved");
+
+        // Open work below blocks the approval.
+        if (await unitOfWork.AssignmentRepository.AnyOpenSubordinatesAsync(assignment.Id))
+            throw new OpenChildrenException(assignment.Id);
 
         assignment.Approve(now);
     }

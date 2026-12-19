@@ -18,7 +18,16 @@ public class PersonalAssignmentsFilter
     public DateTime? DateCompletedFrom { get; set; }
     public DateTime? DateCompletedTo { get; set; }
     public IEnumerable<int>? SelectedTags { get; set; }
+
+    /// <inheritdoc cref="Relay.Core.Features.Assignments.Contracts.Queries.ListPersonalAssignments.ListPersonalAssingmentsRequest.TeamId"/>
+    public int? TeamId { get; set; }
     public AssignmentParticipation? AssignmentParticipation { get; set; }
+    public List<PersonalPick>? Picks { get; set; }
+    public string? Search { get; set; }
+    public bool IncludeSubAssignments { get; set; } = true;
+    public string? CodePrefix { get; set; }
+    public ListAssignmentsSortField? SortBy { get; set; }
+    public bool SortDescending { get; set; }
     public int Skip { get; set; }
     public int Take { get; set; }
 }

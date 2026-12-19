@@ -1,9 +1,12 @@
 # Relay
 
-Plan, assign and track work across departments. Assignments form a hierarchy: a department-level
-goal breaks down into sub-assignments with solvers, coworkers and informed people. Each assignment
-carries due dates, review, sharing with other departments, attachments with online editing, and
-a full change history.
+Plan, assign and track work across departments. Tasks form a hierarchy: a department-level goal
+breaks down into sub-tasks with a responsible person, solvers, coworkers and informed people. Each
+task carries a deadline, review, sharing with other departments, attachments with online editing,
+links and mentions, and a full change history. Everyone gets a My work page, and a department can
+keep teams of people to add in one step.
+
+The UI says "task"; the code, the API and the database say "assignment".
 
 ## Quick start
 
@@ -16,7 +19,7 @@ Open https://localhost:7205 and sign in as `admin` or `member`. The password is 
 The Aspire dashboard opens alongside the app and shows every service, its logs and its traces.
 [`docs/deploy-local.md`](docs/deploy-local.md) covers the stack, the seeded data and troubleshooting.
 
-Needs the .NET 10 SDK, Node.js 22+ and Docker (or Podman).
+Needs the .NET 11 SDK, Node.js 22+ and Docker (or Podman).
 To try it without installing anything, open it in a GitHub Codespace. See
 [Codespaces](docs/deploy-local.md#in-a-github-codespace).
 
@@ -34,7 +37,7 @@ tests/Relay.Integration    persistence and auditing against SQL Server (Testcont
 tests/Relay.E2E            Playwright, against the running stack
 ```
 
-Stack: .NET 10 / C# 14 and EF Core 10 on SQL Server, with `hierarchyid` for the assignment tree.
+Stack: .NET 11 / C# 14 and EF Core 11 on SQL Server, with `hierarchyid` for the assignment tree.
 Also FluentValidation, Hangfire with a transactional outbox, MailKit with Scriban templates, and
 Collabora over WOPI. The client uses React 19, Vite, MUI and TanStack Query. Sign-in is OIDC; Keycloak
 is the local identity provider. The API is versioned (`/api/v1`) and documented with OpenAPI and
@@ -44,10 +47,12 @@ Scalar.
 
 | Concept | Meaning |
 |---|---|
-| Department | Owns assignments and their numbering per year. People belong to one department. |
-| Section | A subdivision of a department that an assignment is filed under. |
-| Position | A named management role in a department, held by one person. Recorded as an assignment's issuer. |
-| Assignment | The unit of work: a code, a year, dates, people, progress, review state. |
+| Department | Owns tasks and their numbering per year. A person belongs to at most one department. Someone in none sees only the tasks they are on and can't create top-level ones. |
+| Section | A subdivision of a department that a task is filed under. |
+| Position | A named management role in a department, held by one person. Position holders and department admins create top-level tasks. |
+| Task (`Assignment`) | The unit of work: a code, a year, dates, people, progress, review state. |
+| Roles on a task | Responsible (one), Solver, Coworker, Informed. A person holds one role per task. |
+| Team | A named set of people in a department, added to a task's role in one step. |
 
 ## Configuration
 
@@ -63,6 +68,7 @@ the AppHost, connection strings and service addresses are injected, so Developme
 | `FileStorage` | Where attachment binaries live. Metadata is always in SQL. |
 | `Wopi` | Collabora: host URL, editor URL, token secret, allowed frame origin. |
 | `SmtpSettings` | Outgoing mail. |
+| `Calendar` | Working days for deadlines and reminders: `TimeZone`, `ReminderTime`, `Holidays` (`None` or `Czech`) and `ExtraHolidays`. Mon–Fri, no holidays by default. |
 | `Database:MigrateOnStartup`, `Database:SeedDemoData` | Development conveniences. Off by default. |
 
 ## Tests

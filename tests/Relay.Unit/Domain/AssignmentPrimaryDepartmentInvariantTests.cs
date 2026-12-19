@@ -9,7 +9,7 @@ public sealed class AssignmentPrimaryDepartmentInvariantTests
 {
     private static Assignment New() => Assignment.Create(
         Guid.NewGuid(), "A", "", 2026, 1, null, null,
-        new DateTime(2026, 1, 1), new DateTime(2026, 12, 31), 0, DateTime.UtcNow, Priority.Normal);
+        new DateTime(2026, 1, 1), new DateTime(2026, 12, 31), 0, DateTime.UtcNow);
 
     [Fact]
     public void SetPrimaryDepartment_AddsThePrimaryDepartmentToTheDepartments()

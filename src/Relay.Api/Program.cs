@@ -1,8 +1,11 @@
+using Serilog.Events;
 using Hangfire;
 using Hangfire.Dashboard;
 using Relay.Api;
 using Relay.Api.Middleware;
+using Microsoft.Extensions.Options;
 using Relay.Core;
+using Relay.Core.Common.Calendar;
 using Relay.Core.Extensions;
 using Relay.Core.Features.Attachments;
 using Relay.Core.Features.Notifications;
@@ -34,7 +37,7 @@ await app.InitializeDatabaseAsync();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi().WithDocumentPerVersion();
+    app.MapOpenApi();
     app.MapScalarApiReference(options =>
     {
         options
@@ -54,7 +57,14 @@ app.UseWhen(
     branch => branch.UseMiddleware<WopiIpAllowlistMiddleware>());
 app.UseExceptionHandler("/Error", createScopeForErrors: true);
 app.MapGlobalExceptionHandler();
-app.UseSerilogRequestLogging();
+app.UseSerilogRequestLogging(options =>
+{
+    // A request the client abandoned is not a server error.
+    options.GetLevel = (http, _, ex) =>
+        ex is OperationCanceledException && http.RequestAborted.IsCancellationRequested ? LogEventLevel.Debug
+        : ex is not null || http.Response.StatusCode >= 500 ? LogEventLevel.Error
+        : LogEventLevel.Information;
+});
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -72,10 +82,14 @@ RecurringJob.AddOrUpdate<OutboxProcessor>(
     processor => processor.ProcessPendingAsync(CancellationToken.None),
     "*/10 * * * * *");
 
+// Deadline reminders once a day at the configured time, in the calendar's time zone (Calendar options).
+var calendarOptions = app.Services.GetRequiredService<IOptions<CalendarOptions>>().Value;
+var calendar = app.Services.GetRequiredService<IWorkingCalendar>();
 RecurringJob.AddOrUpdate<IEmailNotificationService>(
     "check-due-assignments",
     service => service.NotifyAssignmentsDueAsync(CancellationToken.None),
-    "0 1 * * *");
+    $"{calendarOptions.ReminderTime.Minute} {calendarOptions.ReminderTime.Hour} * * *",
+    new RecurringJobOptions { TimeZone = calendar.TimeZone });
 
 RecurringJob.AddOrUpdate<AttachmentStorageAuditJob>(
     "attachment-storage-audit",

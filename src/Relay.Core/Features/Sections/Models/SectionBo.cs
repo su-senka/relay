@@ -7,8 +7,12 @@ public class SectionBo
     [JsonPropertyName("id")]
     public int Id { get; set; }
 
-    [JsonPropertyName("milName")]
+    [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>The department the section belongs to, so a list can group by it.</summary>
+    [JsonPropertyName("departmentId")]
+    public int DepartmentId { get; set; }
 
     [JsonPropertyName("totalAss")]
     public int TotalAssignments { get; set; }

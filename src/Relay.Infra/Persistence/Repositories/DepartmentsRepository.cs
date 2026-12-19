@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Relay.Core.Contracts.Persistence.Repositories;
 using Relay.Core.Domain.Entities;
+using Relay.Core.Features.Departments.Queries.SearchDepartments;
 using Relay.Infra.Persistence.Context;
 
 namespace Relay.Infra.Persistence.Repositories;
@@ -63,7 +64,7 @@ public class DepartmentsRepository(RelayContext context) : IDepartmentsRepositor
             .SingleOrDefaultAsync(x => x.Id == id);
 
         if (department == null)
-            throw new ArgumentNullException(nameof(department));
+            throw new KeyNotFoundException($"Department {id} was not found.");
 
         return department;
     }
@@ -89,13 +90,14 @@ public class DepartmentsRepository(RelayContext context) : IDepartmentsRepositor
 
     public async Task<IEnumerable<Department>> SearchByCodeAsync(string value, int autoCompleteAmount)
     {
+        // Admins only: the department list loads with every page, and the department's task links would make it
+        // grow with the number of tasks.
         var query = context.Departments
-            .Include(x => x.AssignmentDepartments).ThenInclude(x => x.Department).ThenInclude(x => x.Admins)
             .Include(x => x.Admins)
             .OrderBy(x => x.Code)
             .AsQueryable();
 
-        if (value != "_")
+        if (value != SearchDepartmentsQuery.All)
             query = query.Where(x => x.Code.ToString().Contains(value.Trim().ToLower()));
 
         return await query.Take(autoCompleteAmount).ToListAsync();
@@ -111,5 +113,19 @@ public class DepartmentsRepository(RelayContext context) : IDepartmentsRepositor
     {
         return await context.Departments.Include(u => u.Admins)
             .AnyAsync(u => u.Id == departmentId && u.Admins.Any(a => a.GUID == userGuid));
+    }
+
+    public Task<bool> IsAdminOfAnySharedDepartmentAsync(int assignmentId, Guid userGuid)
+    {
+        return context.AssignmentDepartments.AnyAsync(au =>
+            au.AssignmentId == assignmentId && au.Department.Admins.Any(a => a.GUID == userGuid));
+    }
+
+    public async Task<IReadOnlyList<int>> GetAdministeredDepartmentIdsAsync(Guid userGuid, CancellationToken ct = default)
+    {
+        return await context.Departments
+            .Where(u => u.Admins.Any(a => a.GUID == userGuid))
+            .Select(u => u.Id)
+            .ToListAsync(ct);
     }
 }

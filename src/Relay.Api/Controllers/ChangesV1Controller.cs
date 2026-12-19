@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Relay.Core.Features.Auditing.Queries.GetAssignmentHistory;
 using Relay.Core.Features.Auditing.Contracts.Queries.GetAssignmentHistory;
+using Relay.Core.Features.Assignments.Authorization;
 
 namespace Relay.Api.Controllers;
 
@@ -11,7 +12,9 @@ namespace Relay.Api.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/changes")]
 [Authorize]
-public class ChangesV1Controller(IMediator mediator) : ControllerBase
+public class ChangesV1Controller(
+    IMediator mediator,
+    IAssignmentAuthorizationService assignmentAuthorizationService) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(GetAssignmentHistoryResponse), StatusCodes.Status200OK)]
@@ -21,9 +24,13 @@ public class ChangesV1Controller(IMediator mediator) : ControllerBase
         [FromQuery] int assignmentId,
         [FromQuery] int maxDaysOld = 365,
         [FromQuery] int take = 50,
+        [FromQuery] bool all = false,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetAssignmentHistoryQuery(assignmentId, maxDaysOld, take);
+        // Attachment entries name the files, so they follow the attachment read rule: someone who
+        // may see the assignment but not its documents gets the history without them.
+        var includeAttachments = await assignmentAuthorizationService.CanReadAttachmentsAsync(assignmentId, User);
+        var query = new GetAssignmentHistoryQuery(assignmentId, maxDaysOld, take, includeAttachments, all);
         var response = await mediator.Send(query, cancellationToken);
 
         return Ok(response);

@@ -12,12 +12,16 @@ public class GetAttachmentDownloadHandler(IUnitOfWork unitOfWork, IFileStorageSe
     {
         var attachment = await unitOfWork.AttachmentsRepository.GetByIdAsync(request.Id);
 
-        var fileBytes = await fileStorage.GetFileAsync(attachment.FilePath, cancellationToken);
+        // A deleted file stays on disk but is gone for everyone (SEC-05); restore is disabled.
+        if (attachment.IsHidden || attachment.DateDeleted is not null)
+            throw new KeyNotFoundException($"Attachment {request.Id} was not found.");
+
+        var content = await fileStorage.OpenReadAsync(attachment.FilePath, cancellationToken);
 
         return new AttachmentDownload
         {
             ContentType = attachment.ContentType,
-            FileBytes = fileBytes,
+            Content = content,
             DownloadName = attachment.Name
         };
     }

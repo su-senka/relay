@@ -5,7 +5,7 @@ accounts.
 
 ## Prerequisites
 
-- .NET 10 SDK
+- .NET 11 SDK
 - Node.js 22 or newer
 - Docker Desktop, or Podman with the Docker API enabled
 - A trusted ASP.NET Core dev certificate: `dotnet dev-certs https --trust`
@@ -102,6 +102,25 @@ Stop the codespace when you're done (Codespaces → Stop, or it stops by itself 
 A stopped codespace keeps its database and only counts against the storage quota. Deleting it frees
 that too, and the next one seeds from scratch.
 
+## Working days
+
+Deadlines, reminders and the "working days left" in mails count working days from the `Calendar`
+section of `src/Relay.Api/appsettings.json`:
+
+```json
+"Calendar": {
+  "TimeZone": "UTC",
+  "ReminderTime": "06:00",
+  "Holidays": "None",
+  "ExtraHolidays": []
+}
+```
+
+`TimeZone` is a time zone id (`UTC`, `Europe/Prague`, ...), and the reminder job runs at
+`ReminderTime` in it. Weekends are always off. `Holidays` picks a built-in set, `None` or `Czech`
+(fixed holidays plus Good Friday and Easter Monday), and `ExtraHolidays` adds dates as `yyyy-MM-dd`.
+A wrong time zone or holiday set name stops the API at startup.
+
 ## Running parts on their own
 
 Each project still runs without the AppHost. It needs the containers above to be reachable at the
@@ -130,14 +149,16 @@ npm install && npx playwright install chromium
 npm test
 ```
 
-The E2E suite signs in through Keycloak as `admin` and `member`, then checks the session, the API
-proxy and the main pages. Point it at another address with `RELAY_BASE_URL`.
+The E2E suite runs against the seeded data, so start from a fresh database. It signs in through
+Keycloak as `admin` (super admin), `user03` and `user04` (admins of Finance and Operations) and
+`user01`, `user02`, `user06`, and reads the mail it triggers from Mailpit. The browser runs in `en-GB`
+and UTC. Point it at another address with `RELAY_BASE_URL`.
 
 ## Reset
 
 | What | How |
 |---|---|
-| Re-seed the database | Delete the `relay-sql-data` volume (`docker volume rm relay-sql-data`) and restart the AppHost. |
+| Re-seed the database | Stop the AppHost, delete the `relay-sql-data` volume (`docker volume rm relay-sql-data`) and start it again. Do this too after pulling a change that rewrote `InitialCreate`: the API won't migrate a database made from an older one. |
 | Re-import the realm | Remove the persistent `keycloak` container from the dashboard or with Docker, then restart. Keycloak imports a realm only when the realm doesn't exist yet. |
 | Schema change | `dotnet ef migrations add <Name> --project src/Relay.Infra --output-dir Persistence/Migrations`. The API applies it on its next start. |
 

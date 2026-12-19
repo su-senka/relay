@@ -64,6 +64,8 @@ public static class AuditModelConfiguration
 
             b.HasIndex(e => new { e.AssignmentId, e.OccurredAtUtc });
             b.HasIndex(e => e.CorrelationId);
+            // My work's "Edited by me".
+            b.HasIndex(e => new { e.ActorGuid, e.OccurredAtUtc });
         });
     }
 
@@ -76,7 +78,10 @@ public static class AuditModelConfiguration
             b.Property(e => e.Type).HasMaxLength(200);
             b.Property(e => e.Error).HasMaxLength(4000);
 
+            b.Property(e => e.CoalesceKey).HasMaxLength(100);
+
             b.HasIndex(e => new { e.ProcessedAtUtc, e.Id });
+            b.HasIndex(e => e.CoalesceKey).HasFilter("[CoalesceKey] IS NOT NULL AND [ProcessedAtUtc] IS NULL");
         });
     }
 }

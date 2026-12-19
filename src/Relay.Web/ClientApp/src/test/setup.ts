@@ -20,3 +20,12 @@ if (typeof window.localStorage?.clear !== 'function') {
   };
   Object.defineProperty(window, 'localStorage', { value: memoryStorage, configurable: true });
 }
+
+// A data router (createMemoryRouter) builds a fetch Request with jsdom's AbortSignal, which Node's
+// Request rejects, so navigation silently fails. No route here has a loader to abort: drop it.
+const NodeRequest = globalThis.Request;
+globalThis.Request = class extends NodeRequest {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    super(input, init && { ...init, signal: undefined });
+  }
+};

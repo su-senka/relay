@@ -7,6 +7,7 @@ public class TransferAssignmentDto
     [JsonPropertyName("assTransferData")]
     public IEnumerable<AssignmentTransferItem> AssignmentsTransferDataBo { get; set; } = [];
 
+    /// <summary>Ignored: the API overwrites it with the caller (SEC-08).</summary>
     [JsonPropertyName("authorGuid")]
     public Guid AuthorGuid { get; set; }
 }

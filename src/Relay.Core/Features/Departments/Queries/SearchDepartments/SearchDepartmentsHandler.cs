@@ -33,6 +33,8 @@ public class SearchDepartmentsHandler(IUnitOfWork unitOfWork, IPeopleDirectory d
         {
             Id = item.Id,
             Code = item.Code,
+            DepartmentName = item.DepartmentName,
+            Abbreviation = item.Abbreviation,
             Admins = await GetPeopleAsync(item.Admins.Select(x => x.GUID))
         };
     }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Relay.Core.Domain.Entities;
+using Relay.Core.Features.Assignments.Authorization;
 using Relay.Core.Domain.Enums;
 using Relay.Core.Features.Assignments.Exceptions;
 using Relay.Core.Features.Assignments.Models;
@@ -261,9 +262,13 @@ public sealed class AssignmentAggregatePersistenceTests(DatabaseFixture fixture)
             await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
             rootId = root.Id;
 
-            var child = NewAssignment(creator, "Child", 2, rootId, "/1/1/", "5 26 005 001");
+            var child = NewAssignment(creator, "Child", 2, rootId, "/1/1/", "5 26 005 002");
             child.AddParticipant(solver, Relationship.Solver);
             ctx.Assignments.Add(child);
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            // Inserted later but numbered first: the tree lists it first.
+            ctx.Assignments.Add(NewAssignment(creator, "Earlier", 2, rootId, "/1/2/", "5 26 005 001"));
             await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
@@ -271,18 +276,22 @@ public sealed class AssignmentAggregatePersistenceTests(DatabaseFixture fixture)
         {
             var repo = new AssignmentRepository(ctx);
 
-            var node = await repo.GetAssignmentHierarchyById(rootId);
+            var node = await repo.GetAssignmentHierarchyById(rootId, AssignmentVisibilityContext.System);
             node.ShouldNotBeNull();
             node!.Id.ShouldBe(rootId);
             node.RootId.ShouldBe(rootId);
             node.HasChildren.ShouldBeTrue();
             node.AssignmentPeople.ShouldContain(p => p.PersonGuid == solver && p.Relationship == Relationship.Solver);
 
-            var children = await repo.GetHierarchyChildrenAsync(rootId);
-            children.Count.ShouldBe(1);
-            children[0].HasChildren.ShouldBeFalse();
-            children[0].ParentState.ShouldBeNull();
-            children[0].AssignmentPeople.ShouldContain(p => p.PersonGuid == solver);
+            node.DateOfExpectedCompletion.ShouldBe(new DateTime(2026, 12, 31));
+
+            var children = await repo.GetHierarchyChildrenAsync(rootId, AssignmentVisibilityContext.System);
+            children.Select(c => c.Name).ShouldBe(["Earlier", "Child"]);
+            children[1].HasChildren.ShouldBeFalse();
+            children[1].ParentState.ShouldBeNull();
+            children[1].AssignmentPeople.ShouldContain(p => p.PersonGuid == solver);
+            children[1].DateStarted.ShouldBe(new DateTime(2026, 1, 1));
+            children[1].DateOfExpectedCompletion.ShouldBe(new DateTime(2026, 12, 31));
         }
     }
 
@@ -313,7 +322,8 @@ public sealed class AssignmentAggregatePersistenceTests(DatabaseFixture fixture)
 
         await using (var ctx = CreateContext())
         {
-            var items = await new AssignmentRepository(ctx).GetSubordinatesWithIncludesAsync(rootId);
+            var items = await new AssignmentRepository(ctx).GetSubordinatesWithIncludesAsync(
+                rootId, AssignmentVisibilityContext.System);
 
             var child = items.ShouldHaveSingleItem();
             child.Assignment.Name.ShouldBe("Child");
@@ -344,13 +354,35 @@ public sealed class AssignmentAggregatePersistenceTests(DatabaseFixture fixture)
 
         await using (var ctx = CreateContext())
         {
-            var results = (await new AssignmentRepository(ctx).SearchPrimaryByCode("26 005", 10)).ToList();
+            var results = (await new AssignmentRepository(ctx).SearchPrimaryByCode(
+                "26 005", 10, AssignmentVisibilityContext.System)).ToList();
 
             var hit = results.ShouldHaveSingleItem();
             hit.Code.ShouldBe("5 26 005");
             hit.Name.ShouldBe("Findable");
             hit.DateCreated.ShouldNotBe(default);
         }
+    }
+
+    [Fact]
+    public async Task SearchPrimaryByCode_ReturnsNoMoreThanAmount_InCodeOrder()
+    {
+        var creator = Guid.NewGuid();
+        await using (var ctx = CreateContext())
+        {
+            ctx.People.Add(new Person { GUID = creator });
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
+            ctx.Assignments.AddRange(
+                NewAssignment(creator, "C", 1, null, "/3/", "5 26 003"),
+                NewAssignment(creator, "A", 1, null, "/1/", "5 26 001"),
+                NewAssignment(creator, "B", 1, null, "/2/", "5 26 002"));
+            await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var read = CreateContext();
+        var hits = (await new AssignmentRepository(read).SearchPrimaryByCode("5 26", 1, AssignmentVisibilityContext.System)).ToList();
+
+        hits.ShouldHaveSingleItem().Code.ShouldBe("5 26 001");
     }
 
     [Fact]

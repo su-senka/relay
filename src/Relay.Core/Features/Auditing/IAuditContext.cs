@@ -6,6 +6,12 @@ public interface IAuditContext
 
     Guid? Actor { get; set; }
 
+    /// <summary>
+    /// Set by an inline edit: its edit notice waits this long and takes in the same person's further
+    /// edits of the task meanwhile, so they go out as one e-mail. Null: sent as soon as possible.
+    /// </summary>
+    TimeSpan? CoalesceEditNotifications { get; set; }
+
     void Raise(IDomainEvent domainEvent);
 
     IReadOnlyList<IDomainEvent> DrainEvents();
@@ -20,6 +26,8 @@ public sealed class AuditContext : IAuditContext
     public string? Note { get; set; }
 
     public Guid? Actor { get; set; }
+
+    public TimeSpan? CoalesceEditNotifications { get; set; }
 
     public void Raise(IDomainEvent domainEvent) => _events.Add(domainEvent);
 

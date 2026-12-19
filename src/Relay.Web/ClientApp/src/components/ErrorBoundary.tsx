@@ -1,5 +1,7 @@
 import { Component, type ReactNode } from 'react';
-import { Alert, AlertTitle, Button, Container } from '@mui/material';
+import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
+import { Button } from '@mui/material';
+import { Unavailable } from './Unavailable';
 
 interface Props {
   children: ReactNode;
@@ -9,7 +11,7 @@ interface State {
   error: Error | null;
 }
 
-
+/** A render crash inside the shell: the shell stays, the page says so and offers a reload. */
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
 
@@ -23,19 +25,17 @@ export class ErrorBoundary extends Component<Props, State> {
     }
 
     return (
-      <Container maxWidth="sm" sx={{ mt: 8 }}>
-        <Alert
-          severity="error"
-          action={
-            <Button color="inherit" size="small" onClick={() => window.location.assign('/')}>
-              Znovu načíst
-            </Button>
-          }
-        >
-          <AlertTitle>Došlo k neočekávané chybě</AlertTitle>
-          {this.state.error.message}
-        </Alert>
-      </Container>
+      <Unavailable
+        icon={ErrorOutlineRoundedIcon}
+        title="Couldn't show this page"
+        message="Something unexpected went wrong. Reload the page; if it happens again, report it with the text below."
+        action={
+          <Button variant="contained" onClick={() => window.location.reload()}>
+            Reload
+          </Button>
+        }
+        detail={this.state.error.message}
+      />
     );
   }
 }

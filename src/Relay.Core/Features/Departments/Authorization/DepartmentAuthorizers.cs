@@ -2,9 +2,9 @@ using Relay.Core.Common.Behaviors;
 using Relay.Core.Common.Security;
 using Relay.Core.Extensions;
 using Relay.Core.Features.Departments.Commands.AddAdminToDepartment;
-using Relay.Core.Features.Departments.Commands.BindDepartmentToPerson;
 using Relay.Core.Features.Departments.Commands.CreateDepartment;
 using Relay.Core.Features.Departments.Commands.RemoveAdminFromDepartment;
+using Relay.Core.Features.Departments.Commands.UpdateDepartment;
 
 namespace Relay.Core.Features.Departments.Authorization;
 
@@ -22,12 +22,18 @@ public sealed class CreateDepartmentAuthorizer(ICurrentUserPrincipal currentUser
     }
 }
 
-public sealed class BindDepartmentToPersonAuthorizer(
-    ICurrentUserPrincipal currentUser,
-    IDepartmentAuthorizationService departmentAuthorization) : IAuthorizer<BindDepartmentToPersonCommand>
+public sealed class UpdateDepartmentAuthorizer(ICurrentUserPrincipal currentUser) : IAuthorizer<UpdateDepartmentCommand>
 {
-    public Task<AuthorizationResult> AuthorizeAsync(BindDepartmentToPersonCommand request, CancellationToken cancellationToken)
-        => DepartmentAdminGuard.AuthorizeAsync(currentUser, departmentAuthorization, request.DepartmentId, "manage this department");
+    public Task<AuthorizationResult> AuthorizeAsync(UpdateDepartmentCommand request, CancellationToken cancellationToken)
+    {
+        var user = currentUser.Principal;
+        if (user?.Identity?.IsAuthenticated != true)
+            return Task.FromResult(AuthorizationResult.Fail("Authentication required."));
+
+        return Task.FromResult(user.IsSuperAdmin()
+            ? AuthorizationResult.Success()
+            : AuthorizationResult.Fail("Only a super-admin may edit a department."));
+    }
 }
 
 public sealed class AddAdminToDepartmentAuthorizer(

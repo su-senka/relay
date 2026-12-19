@@ -1,4 +1,3 @@
-using Relay.Core.Extensions;
 using System.Security.Claims;
 using NSubstitute;
 using Shouldly;
@@ -17,7 +16,7 @@ public sealed class CanApproveReviewTests
     {
         var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, g.ToString()) };
         if (department is { } u)
-            claims.Add(new Claim(RelayClaimTypes.Department, u.ToString()));
+            claims.Add(new Claim(Relay.Core.Extensions.RelayClaimTypes.Department, u.ToString()));
         if (superAdmin)
             claims.Add(new Claim(ClaimTypes.Role, "SuperAdministrator"));
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
@@ -65,14 +64,27 @@ public sealed class CanApproveReviewTests
     }
 
     [Fact]
-    public async Task DepartmentAdmin_IsAllowed_WithoutLoadingApprovers()
+    public async Task AdminOfTasksDepartment_IsAllowed_WithoutLoadingApprovers()
     {
         var caller = Guid.NewGuid();
         var (sut, _, departments, assignments) = Build();
+        assignments.GetDepartmentIdAsync(5).Returns(7);
         departments.IsDepartmentAdminAsync(7, caller).Returns(true);
 
-        (await sut.CanApproveReviewAsync(5, UserWithGuid(caller, department: 7))).ShouldBeTrue();
+        (await sut.CanApproveReviewAsync(5, UserWithGuid(caller))).ShouldBeTrue();
         await assignments.DidNotReceive().GetReviewApproversAsync(Arg.Any<int>());
+    }
+
+    [Fact]
+    public async Task AdminOfClaimedDepartment_IsDenied_OnTaskOfAnotherDepartment()
+    {
+        var caller = Guid.NewGuid();
+        var (sut, _, departments, assignments) = Build();
+        assignments.GetDepartmentIdAsync(5).Returns(8);
+        departments.IsDepartmentAdminAsync(7, caller).Returns(true);
+        assignments.GetReviewApproversAsync(5).Returns(new ReviewApprovers(ResponsibleGuid: Guid.NewGuid()));
+
+        (await sut.CanApproveReviewAsync(5, UserWithGuid(caller, department: 7))).ShouldBeFalse();
     }
 
     [Fact]

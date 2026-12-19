@@ -1,12 +1,17 @@
 using FluentValidation;
 using Relay.Core.Common.Messaging;
+using Relay.Core.Common.Security;
 using Relay.Core.Contracts.Persistence;
 using Relay.Core.Domain.Entities;
 using Relay.Core.Domain.Enums;
 using Relay.Core.Features.Assignments.Domain;
 using Relay.Core.Features.Assignments.Exceptions;
+using Relay.Core.Features.Assignments.Helpers;
+using Relay.Core.Features.Assignments.Validation;
 using Relay.Core.Features.Auditing;
 using Relay.Core.Features.Assignments.Contracts.Commands.CreateAssignment;
+
+using Relay.Core.Features.Mentions;
 
 namespace Relay.Core.Features.Assignments.Commands.CreateAssignment;
 
@@ -14,12 +19,28 @@ public class CreateAssignmentHandler(
     IUnitOfWork unitOfWork,
     IAssignmentDomainService domainService,
     ICurrentUserAccessor currentUser,
-    IAuditContext auditContext)
+    IAuditContext auditContext,
+    IRichRefNormalizer? refs = null,
+    IMentionService? mentions = null,
+    MentionOutcome? outcome = null)
     : IRequestHandler<CreateAssignmentCommand, CreateAssignmentResponse>
 {
     public async Task<CreateAssignmentResponse> Handle(CreateAssignmentCommand request, CancellationToken cancellationToken)
     {
         var requestBo = ToCreateAssignmentRequestBo(request.Request, request.UserGuid);
+        if (refs is not null)
+            requestBo.Description = await refs.NormalizeAsync(requestBo.Description, null, cancellationToken);
+
+        // People the Description mentions who aren't in the form go in as Informed;
+        // the creation notice job sends their Mention.
+        if (mentions is not null && Guid.TryParse(requestBo.CreatedByGuid, out var creator))
+        {
+            var inForm = new[] { requestBo.ResponsibleGuid }.Concat(requestBo.SolverGuids).Concat(requestBo.CoworkerGuids).Concat(requestBo.InformedGuids)
+                .Select(g => Guid.TryParse(g, out var guid) ? guid : Guid.Empty).ToHashSet();
+            var outsiders = mentions.NewMentions(null, requestBo.Description, creator).Where(g => !inForm.Contains(g)).ToList();
+            requestBo.InformedGuids = [.. requestBo.InformedGuids, .. outsiders.Select(g => g.ToString())];
+            await mentions.RecordAddedAsync(outsiders);
+        }
 
         int resultId;
         try
@@ -33,18 +54,30 @@ public class CreateAssignmentHandler(
 
         return resultId == 0
             ? throw new InvalidOperationException("Failed creating new Assignment")
-            : new CreateAssignmentResponse { Id = resultId };
+            : new CreateAssignmentResponse { Id = resultId, AddedInformed = outcome?.AddedInformed ?? [] };
     }
 
     private async Task<int> CreateAssignment(CreateAssignmentRequestBo requestBo)
     {
+        // No sub-task under a canceled task, and only under an Ongoing one: a parent in review
+        // or done would be left with open work.
+        if (requestBo.ParentId is int parentId)
+        {
+            var parentState = await unitOfWork.AssignmentRepository.GetStateAsync(parentId);
+            if (parentState == State.Canceled)
+                throw new AncestorCanceledException(parentId);
+            if (parentState != State.Ongoing)
+                throw new ParentNotOngoingException(parentId);
+        }
+
         var people = await EnsurePeopleExistAsync(requestBo);
 
         var primaryDepartmentId = await ResolveDepartmentIdAsync(requestBo);
 
-        var assignment = await BuildAssignmentAsync(requestBo, people, primaryDepartmentId);
-
         await using var tx = await unitOfWork.BeginTransactionAsync(CancellationToken.None);
+        await unitOfWork.AcquireAllocationLockAsync();
+
+        var assignment = await BuildAssignmentAsync(requestBo, people, primaryDepartmentId);
 
         await unitOfWork.AssignmentRepository.AddWithoutSaveAsync(assignment);
 
@@ -106,11 +139,18 @@ public class CreateAssignmentHandler(
         AttachCoworkers(assignment, createBo, people);
         AttachInformedPeople(assignment, createBo, people);
 
+        if (createBo.PositionId is int functionId)
+        {
+            var function = await PositionGuard.LoadForAsync(
+                unitOfWork.PositionsRepository, functionId, createBo.ParentId is null, primaryDepartmentId);
+            assignment.SetPosition(function.Id);
+        }
+
         await AttachSectionsAsync(assignment, createBo);
         await AddTagsAsync(assignment, createBo);
         await domainService.BuildHierarchyPathAsync(assignment, createBo.ParentId);
 
-        await domainService.GenerateCodeAsync(assignment, primaryDepartmentId, createBo.ReservedNumberGuid, createBo.Code);
+        await domainService.GenerateCodeAsync(assignment, primaryDepartmentId, createBo.ReservedNumberGuid);
 
         return assignment;
     }
@@ -127,7 +167,7 @@ public class CreateAssignmentHandler(
             name: assignmentBo.Name,
             description: assignmentBo.Description,
             year: assignmentBo.Year,
-            level: assignmentBo.Level,
+            level: 0, // set from the hierarchy path in BuildAssignmentAsync
             parentId: assignmentBo.ParentId,
             categoryId: assignmentBo.CategoryId,
             dateStarted: assignmentBo.DateStarted,
@@ -227,34 +267,26 @@ public class CreateAssignmentHandler(
         }
     }
 
+    // Only the chosen reservation, the primary department's own: the departments the task is shared with keep
+    // their numbers. Checked again under the allocation lock,
+    // in case someone took it since validation.
     private async Task SetReservationUsed(Guid guid, int assignmentId)
     {
-        var assignment = await unitOfWork.AssignmentRepository.GetByIdAsync(assignmentId);
         var reservation = await unitOfWork.ReservationsRepository.GetReservationByGuidAsync(guid);
-        var departmentIds = assignment.AssignmentDepartments.Select(x => x.DepartmentId);
+        if (reservation.AssignmentId is not null)
+            throw new ValidationException(AssignmentRules.ReservationUsed);
 
-        List<ReservedNumber> toUpdate = [];
-
-        foreach (var departmentId in departmentIds)
-        {
-            await MapAssignmentToReservation(assignmentId, reservation, toUpdate, departmentId);
-        }
-
-        await unitOfWork.ReservationsRepository.UpdateMultipleReservedNumbersAsync(toUpdate);
+        reservation.AssignmentId = assignmentId;
+        await unitOfWork.ReservationsRepository.UpdateMultipleReservedNumbersAsync([reservation]);
     }
 
-    public async Task MapAssignmentToReservation(int assignmentId, ReservedNumber reservation, List<ReservedNumber> toUpdate, int departmentId)
-    {
-        var reservationDb = await unitOfWork.ReservationsRepository.GetReservationByNumberAndYearAsync(departmentId, reservation.Number, reservation.Year);
-        reservationDb.AssignmentId = assignmentId;
-        toUpdate.Add(reservationDb);
-    }
+    private static List<string> Canonical(IEnumerable<string> guids)
+        => AssignmentRules.DistinctGuids(guids).Select(g => g.ToString()).ToList();
 
     private static CreateAssignmentRequestBo ToCreateAssignmentRequestBo(CreateAssignmentRequest request, string userGuid)
     {
         return new CreateAssignmentRequestBo
         {
-            Code = request.Code,
             CreatedByGuid = userGuid,
             DateStarted = request.DateStarted,
             PercentFinished = request.PercentFinished,
@@ -265,12 +297,14 @@ public class CreateAssignmentHandler(
             Name = request.Name,
             DateOfExpectedCompletion = request.DateOfExpectedCompletion,
             CategoryId = request.CategoryId,
-            Description = request.Description,
+            // Description goes through the same rich-text policy as a comment.
+            Description = RichHtmlPolicy.Sanitize(request.Description),
             SectionIds = request.SectionIds,
             ResponsibleGuid = request.ResponsibleGuid,
-            SolverGuids = request.SolverGuids,
-            CoworkerGuids = request.CoworkersGuids,
-            InformedGuids = request.InformedGuids,
+            PositionId = request.PositionId,
+            SolverGuids = Canonical(request.SolverGuids),
+            CoworkerGuids = Canonical(request.CoworkersGuids),
+            InformedGuids = Canonical(request.InformedGuids),
             DepartmentIds = request.DepartmentIds,
             Tags = request.Tags.Select(t => new CreateAssignmentTagRequestBo
             {

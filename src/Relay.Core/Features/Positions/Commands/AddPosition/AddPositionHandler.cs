@@ -36,7 +36,7 @@ public class AddPositionHandler(IUnitOfWork unitOfWork) : IRequestHandler<AddPos
         };
 
         if (string.IsNullOrEmpty(requestBo.ManagerGuid))
-            throw new Exception($"Could not map positionbo to position, manager is null");
+            throw new Exception($"Could not map managerfunctionbo to managerfunction, manager is null");
         newPosition.ManagerGuid = new Guid(requestBo.ManagerGuid);
 
         return newPosition;

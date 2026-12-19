@@ -1,10 +1,10 @@
-using Asp.Versioning;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
+using Asp.Versioning;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.AspNetCore.Authentication;
 using Relay.Api.Authentication;
 using Relay.Api.HealthChecks;
 
@@ -20,6 +20,10 @@ public static class ServiceCollectionExtensions
             .AddJsonOptions(options =>
 
                 options.JsonSerializerOptions.Converters.Add(new Serialization.UtcDateTimeConverter()));
+
+        // Asp.Versioning.OpenApi has no .NET 11 build yet; the built-in generator reads the
+        // explorer's "v1" group instead.
+        services.AddOpenApi("v1");
 
         AddAuthentication(services, configuration);
         AddApiVersioning(services);
@@ -98,7 +102,6 @@ public static class ServiceCollectionExtensions
             {
                 options.GroupNameFormat = "'v'VVV";
                 options.SubstituteApiVersionInUrl = true;
-            })
-            .AddOpenApi();
+            });
     }
 }

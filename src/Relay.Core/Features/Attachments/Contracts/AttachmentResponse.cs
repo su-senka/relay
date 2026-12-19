@@ -23,4 +23,7 @@ public record AttachmentResponse
     public string AuthorCommonName { get; init; } = string.Empty;
 
     public string AssignmentCode { get; init; } = string.Empty;
+
+    /// <summary>How the eye shows it: <c>native</c>, <c>collabora</c>, or null (download only).</summary>
+    public string? ViewMode { get; init; }
 }

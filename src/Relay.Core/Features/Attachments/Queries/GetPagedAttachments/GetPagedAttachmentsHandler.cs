@@ -1,44 +1,73 @@
 using Relay.Core.Common.Messaging;
+using Relay.Core.Common.Security;
 using Relay.Core.Contracts.People;
 using Relay.Core.Contracts.Persistence;
 using Relay.Core.Domain.Entities;
+using Relay.Core.Extensions;
+using Relay.Core.Features.Assignments.Authorization;
 using Relay.Core.Features.Assignments.Helpers;
 using Relay.Core.Features.Attachments.Models;
-using Relay.Core.Features.Persons.Models;
 
 namespace Relay.Core.Features.Attachments.Queries.GetPagedAttachments;
 
-public class GetPagedAttachmentsHandler(IUnitOfWork unitOfWork, IPeopleDirectory directory)
-    : IRequestHandler<GetPagedAttachmentsQuery, AttachmentGridDataDto>
+public class GetPagedAttachmentsHandler(
+    IUnitOfWork unitOfWork,
+    IPeopleDirectory directory,
+    IAssignmentAuthorizationService authorization,
+    ICurrentUserPrincipal currentUser)
+    : IRequestHandler<GetPagedAttachmentsQuery, AdminAttachmentPageDto>
 {
-    public async Task<AttachmentGridDataDto> Handle(GetPagedAttachmentsQuery request, CancellationToken cancellationToken)
+    public async Task<AdminAttachmentPageDto> Handle(GetPagedAttachmentsQuery request, CancellationToken cancellationToken)
     {
         var filter = ToAttachmentGridFilters(request.Filters);
         var (attachments, total) = await unitOfWork.AttachmentsRepository.GetPaginatedAssignments(filter);
 
-        var adCache = await AssignmentBaseDataMap.FetchAdUsersAsync(
-            directory,
-            attachments.Select(a => a.AuthorGuid)
-                .Concat(attachments.SelectMany(a => AssignmentBaseDataMap.CollectAdGuids(a.Assignment))));
-
-        var attachmentsBo = attachments.Select(a => MapAttachmentBo(a, adCache)).ToArray();
-
-        return new AttachmentGridDataDto { Total = total, Items = attachmentsBo };
+        var rows = await MapRowsAsync(attachments.ToList(), filter.DepartmentId);
+        return new AdminAttachmentPageDto { Total = total, Items = rows };
     }
 
-    private static AttachmentBo MapAttachmentBo(Attachment attachment, IReadOnlyDictionary<Guid, PersonDto> adCache)
-        => new()
+    /// <summary>The rows with their authors and what the caller may do; at most one page, so the per-task checks stay small.</summary>
+    internal async Task<IReadOnlyList<AdminAttachmentRowDto>> MapRowsAsync(IReadOnlyList<Attachment> attachments, int? requestedDepartmentId)
+    {
+        var user = currentUser.Principal;
+        var isSuperAdmin = user?.IsSuperAdmin() == true;
+        var adCache = await AssignmentBaseDataMap.FetchAdUsersAsync(directory, attachments.Select(a => a.AuthorGuid));
+
+        var canWrite = new Dictionary<int, bool>();
+        var rows = new List<AdminAttachmentRowDto>(attachments.Count);
+        foreach (var a in attachments)
         {
-            Id = attachment.Id,
-            AssignmentId = attachment.AssignmentId,
-            Author = adCache[attachment.AuthorGuid],
-            Note = attachment.Note,
-            DateInserted = attachment.DateInserted,
-            SafeFileName = attachment.Name,
-            IsHidden = attachment.IsHidden,
-            ContentType = attachment.ContentType,
-            Assignment = AssignmentBaseDataMap.Map(attachment.Assignment, adCache)
-        };
+            var mayDelete = false;
+            if (!a.IsHidden && user is not null)
+            {
+                if (!canWrite.TryGetValue(a.AssignmentId, out mayDelete))
+                    canWrite[a.AssignmentId] = mayDelete = await authorization.CanWriteAttachmentsAsync(a.AssignmentId, user);
+            }
+
+            rows.Add(new AdminAttachmentRowDto
+            {
+                Id = a.Id,
+                AssignmentId = a.AssignmentId,
+                AssignmentCode = a.Assignment.Code,
+                AssignmentName = a.Assignment.Name,
+                AssignmentIsLocked = a.Assignment.IsLocked,
+                PrimaryDepartmentId = a.Assignment.PrimaryDepartmentId,
+                PrimaryDepartmentCode = a.Assignment.PrimaryDepartment.Code,
+                IsSharedIn = requestedDepartmentId is not null && a.Assignment.PrimaryDepartmentId != requestedDepartmentId,
+                FileName = a.Name,
+                ContentType = a.ContentType,
+                SizeBytes = a.SizeBytes,
+                Author = adCache[a.AuthorGuid],
+                DateInserted = a.DateInserted,
+                DateModified = a.DateModified,
+                IsHidden = a.IsHidden,
+                CanDelete = mayDelete,
+                CanRestore = isSuperAdmin && a.IsHidden
+            });
+        }
+
+        return rows;
+    }
 
     public static AttachmentGridFilters ToAttachmentGridFilters(AttachmentGridFiltersBo bo)
         => new()
@@ -55,6 +84,8 @@ public class GetPagedAttachmentsHandler(IUnitOfWork unitOfWork, IPeopleDirectory
             DateAssignmentAddedTo = bo.DateAssignmentAddedTo,
             DateAddedFrom = bo.DateAddedFrom,
             DateAddedTo = bo.DateAddedTo,
-            AddedBy = bo.AddedBy
+            AddedBy = bo.AddedBy,
+            State = bo.State,
+            Sort = bo.Sort
         };
 }

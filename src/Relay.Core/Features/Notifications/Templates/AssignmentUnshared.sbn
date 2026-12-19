@@ -1,10 +1,6 @@
+<div class="line"><h3>Task <a href="{{ assignment_uri | html.escape }}">{{ assignment_code | html.escape }}</a> is no longer shared with your department</h3></div>
+<div class="line"><h3>Task name: <a href="{{ assignment_uri | html.escape }}">{{ assignment_name | html.escape }}</a></h3></div>
 <p>
-    <h3><a href="{{ assignment_uri }}">{{ assignment_code }}</a> is no longer shared with your department</h3>
-</p>
-<p>
-    <h3>Assignment: <a href="{{ assignment_uri }}">{{ assignment_name }}</a></h3>
-</p>
-<p>
-    The assignment is no longer shared with <b>{{ department_name }}</b>. Members of that department no longer have access
-    (pokud nejsou zapojeni jinak).
+    The task is no longer shared with <b>{{ department_name | html.escape }}</b>. The department's people can't see it any more
+    (unless they are on it).
 </p>

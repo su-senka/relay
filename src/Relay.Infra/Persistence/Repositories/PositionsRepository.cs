@@ -20,6 +20,9 @@ public class PositionsRepository(RelayContext context) : IPositionsRepository
         await context.SaveChangesAsync();
     }
 
+    public async Task<Position?> FindAsync(int positionId)
+        => await context.Positions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == positionId);
+
     public async Task<IEnumerable<Position>> GetAllAsync(int departmentId)
     {
         var query = context.Positions
@@ -41,6 +44,15 @@ public class PositionsRepository(RelayContext context) : IPositionsRepository
             .SingleAsync(x => x.Id == positionId);
 
         return position;
+    }
+
+    public async Task<bool> AnyAssignmentsAsync(int id)
+        => await context.Assignments.AnyAsync(a => a.PositionId == id);
+
+    public async Task DeleteAsync(Position function)
+    {
+        context.Positions.Remove(function);
+        await context.SaveChangesAsync();
     }
 
     public async Task UpdateAsync(Position updated)

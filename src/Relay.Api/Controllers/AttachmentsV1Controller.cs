@@ -2,8 +2,10 @@ using Asp.Versioning;
 using Relay.Core.Common.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 using Relay.Core.Features.Attachments.Commands.AddAttachment;
 using Relay.Core.Features.Attachments.Commands.DeleteAttachment;
+using Relay.Core.Features.Attachments.Commands.RestoreAttachment;
 using Relay.Core.Features.Attachments.Models;
 using Relay.Core.Features.Attachments.Queries.CheckAttachmentExists;
 using Relay.Core.Features.Attachments.Queries.GetAttachmentsByAssignment;
@@ -23,6 +25,8 @@ using Relay.Core.Features.Assignments.Authorization;
 using Relay.Core.Features.Attachments.Exceptions;
 using Relay.Core.Features.Attachments.Queries.GetAttachmentDownload;
 using Relay.Core.Features.Attachments.Queries.GetPagedAttachments;
+using Relay.Core.Features.Attachments.Queries.ExportAttachments;
+using Relay.Core.Features.Assignments.Contracts.Queries.ExportAssignments;
 
 namespace Relay.Api.Controllers;
 
@@ -36,7 +40,9 @@ public class AttachmentsV1Controller(
     IAssignmentAuthorizationService assignmentAuthorizationService)
     : ControllerBase
 {
-    [HttpGet("paged")]
+    private const string EmptyFileMessage = "The file is empty (0 B) and can't be uploaded.";
+
+    [HttpPost("paged")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -48,6 +54,17 @@ public class AttachmentsV1Controller(
 
         return Ok(data);
     }
+
+    /// <summary>The admin list as .xlsx or CSV, same filters and order, at most 10 000 rows.</summary>
+    [HttpPost("paged/export")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ExportPagedAttachments(
+        [FromBody] AttachmentGridFiltersBo filters,
+        [FromQuery] ExportFormat format,
+        CancellationToken cancellationToken)
+        => await mediator.Send(new ExportAttachmentsQuery(filters, format), cancellationToken);
 
     [HttpGet]
     [ProducesResponseType(typeof(GetAttachmentsByAssignmentResponse), StatusCodes.Status200OK)]
@@ -103,6 +120,7 @@ public class AttachmentsV1Controller(
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<GetAttachmentEditSessionResponse>> GetAttachmentEditSession(
         int id,
+        [FromQuery] string? mode,
         CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(User.GetGuid(), out var callerGuid))
@@ -119,7 +137,7 @@ public class AttachmentsV1Controller(
             return NotFound();
         }
 
-        if (!await assignmentAuthorizationService.CanReadAttachmentsAsync(assignmentId, User))
+        if (!await assignmentAuthorizationService.CanOpenAttachmentFilesAsync(assignmentId, User))
             return Forbid();
 
         var canWrite = await assignmentAuthorizationService.CanWriteAttachmentsAsync(assignmentId, User);
@@ -127,7 +145,8 @@ public class AttachmentsV1Controller(
 
         try
         {
-            var query = new GetAttachmentEditSessionQuery(id, callerGuid, userName, canWrite);
+            var query = new GetAttachmentEditSessionQuery(id, callerGuid, userName, canWrite, User.IsSuperAdmin(),
+                ReadOnly: string.Equals(mode, "view", StringComparison.OrdinalIgnoreCase));
             var response = await mediator.Send(query, cancellationToken);
 
             return Ok(response);
@@ -156,6 +175,8 @@ public class AttachmentsV1Controller(
 
     [HttpPost]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(AttachmentUploadOptions.MaxUploadRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AttachmentUploadOptions.MaxUploadRequestBytes)]
     [ProducesResponseType(typeof(AddAttachmentResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -168,12 +189,12 @@ public class AttachmentsV1Controller(
         CancellationToken cancellationToken)
     {
         if (file.Length == 0)
-            return BadRequest("File must be provided.");
+            return BadRequest(EmptyFileMessage);
 
         if (file.Length > AttachmentUploadOptions.AttachmentMaxSizeBytes)
         {
             var maxSizeMb = AttachmentUploadOptions.ToDisplayMegabytes(AttachmentUploadOptions.AttachmentMaxSizeBytes);
-            return BadRequest($"The attachment exceeds the maximum allowed size of {maxSizeMb} MB.");
+            return BadRequest($"The attachment is over the {maxSizeMb} MB limit.");
         }
 
         AddAttachmentRequest request;
@@ -221,7 +242,7 @@ public class AttachmentsV1Controller(
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
-    public async Task<IActionResult> DownloadAttachment(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> DownloadAttachment(int id, CancellationToken cancellationToken, [FromQuery] bool inline = false)
     {
         int assignmentId;
         try
@@ -234,14 +255,29 @@ public class AttachmentsV1Controller(
             return NotFound();
         }
 
-        if (!await assignmentAuthorizationService.CanReadAttachmentsAsync(assignmentId, User))
+        if (!await assignmentAuthorizationService.CanOpenAttachmentFilesAsync(assignmentId, User))
             return Forbid();
 
         var query = new GetAttachmentDownloadQuery(id);
         var attachment = await mediator.Send(query, cancellationToken);
 
-        return File(attachment.FileBytes, attachment.ContentType, attachment.DownloadName);
+        if (inline && IsInlinePdf(attachment.DownloadName))
+        {
+            // The viewer's frame (Relay.Web /files/attachments/{id}): shown, not saved. Only a .pdf, always sent as
+            // application/pdf whatever the uploader's browser claimed, so a stored page can never run on our origin.
+            var disposition = new ContentDispositionHeaderValue("inline");
+            disposition.SetHttpFileName(attachment.DownloadName);
+            Response.Headers.ContentDisposition = disposition.ToString();
+            return File(attachment.Content, PdfContentType, enableRangeProcessing: true);
+        }
+
+        return File(attachment.Content, attachment.ContentType, attachment.DownloadName);
     }
+
+    private const string PdfContentType = "application/pdf";
+
+    public static bool IsInlinePdf(string fileName)
+        => string.Equals(Path.GetExtension(fileName), ".pdf", StringComparison.OrdinalIgnoreCase);
 
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -298,14 +334,24 @@ public class AttachmentsV1Controller(
     }
 
     [HttpPost("{id:int}/restore")]
-    [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    public IActionResult RestoreAttachment(int id)
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RestoreAttachment(int id, CancellationToken cancellationToken)
     {
         if (!User.IsSuperAdmin())
             return Forbid();
 
-        return StatusCode(StatusCodes.Status410Gone, "Restore is disabled in this release.");
+        try
+        {
+            await mediator.Send(new RestoreAttachmentCommand(id), cancellationToken);
+            return NoContent();
+        }
+        catch (AttachmentRestoreConflictException ex)
+        {
+            return Problem(detail: ex.Message, statusCode: StatusCodes.Status409Conflict, title: "Conflict");
+        }
     }
 }

@@ -22,7 +22,10 @@ public class GetAttachmentEditSessionHandler(
         if (attachment.IsHidden)
             throw new InvalidOperationException($"Attachment {request.AttachmentId} is hidden and cannot be opened.");
 
-        if (!AttachmentInlineEditPolicy.IsInlineEditable(attachment.Name))
+        if (request.ReadOnly && AttachmentViewPolicy.IsNativeViewable(attachment.Name))
+            return new GetAttachmentEditSessionResponse { Kind = AttachmentViewPolicy.Native, FileName = attachment.Name };
+
+        if (!request.ReadOnly && !AttachmentInlineEditPolicy.IsInlineEditable(attachment.Name))
             throw new UnsupportedAttachmentInlineEditException(AttachmentInlineEditPolicy.UnsupportedInlineEditMessage);
 
         var extension = Path.GetExtension(attachment.Name);
@@ -30,7 +33,9 @@ public class GetAttachmentEditSessionHandler(
         string? editorUrl;
         try
         {
-            editorUrl = await editorUrlResolver.GetEditUrlAsync(extension, cancellationToken);
+            editorUrl = request.ReadOnly
+                ? await editorUrlResolver.GetViewUrlAsync(extension, cancellationToken)
+                : await editorUrlResolver.GetEditUrlAsync(extension, cancellationToken);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
@@ -38,13 +43,15 @@ public class GetAttachmentEditSessionHandler(
         }
 
         if (string.IsNullOrEmpty(editorUrl))
-            throw new UnsupportedAttachmentInlineEditException(AttachmentInlineEditPolicy.UnsupportedInlineEditMessage);
+            throw new UnsupportedAttachmentInlineEditException(request.ReadOnly
+                ? AttachmentViewPolicy.UnsupportedViewMessage
+                : AttachmentInlineEditPolicy.UnsupportedInlineEditMessage);
 
         var options = wopiOptions.Value;
         if (string.IsNullOrWhiteSpace(options.HostBaseUrl))
             throw new InlineEditorUnavailableException("Wopi:HostBaseUrl is not configured.");
         if (string.IsNullOrWhiteSpace(options.TokenSecret))
-            throw new InlineEditorUnavailableException("Online editing is not configured in this environment.");
+            throw new InlineEditorUnavailableException("Online editing isn't configured in this environment.");
 
         var expiresAt = DateTimeOffset.UtcNow.AddMinutes(options.TokenLifetimeMinutes);
         var accessToken = tokenService.IssueToken(new WopiTokenPayload
@@ -52,7 +59,8 @@ public class GetAttachmentEditSessionHandler(
             AttachmentId = attachment.Id,
             UserGuid = request.UserGuid,
             UserName = request.UserName,
-            CanWrite = request.CanWrite,
+            CanWrite = request.CanWrite && !request.ReadOnly,
+            IsSuperAdmin = request.IsSuperAdmin,
             ExpiresAt = expiresAt
         });
 

@@ -10,5 +10,5 @@ public class GetPersonalAssignmentsCountsHandler(IUnitOfWork unitOfWork)
     public async Task<GetPersonalAssignmentsCountsResponse> Handle(
         GetPersonalAssignmentsCountsQuery request,
         CancellationToken cancellationToken)
-        => await unitOfWork.AssignmentRepository.GetPersonalAssignmentsCountsAsync(request.PersonGuid);
+        => await unitOfWork.AssignmentRepository.GetPersonalAssignmentsCountsAsync(request.PersonGuid, request.Year);
 }

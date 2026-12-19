@@ -1,41 +1,47 @@
 import { Box, Button, Paper, Stack, Typography } from '@mui/material';
-import LoginIcon from '@mui/icons-material/Login';
-import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { login } from '../auth/useUser';
-import { APP_NAME } from '../lib/appInfo';
-import { green } from '../theme/tokens';
+import { AppMark } from '../components/AppMark';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
+/**
+ * The first screen anyone sees, so it is the quietest one: the mark, the name, one sentence and one
+ * button, on the page canvas. No colored slab, no icon that means something else (a lock is
+ * "locked assignment" in this app).
+ */
 export function SignInPage() {
+  useDocumentTitle('Sign in');
+
   return (
     <Stack
+      component="main"
       alignItems="center"
       justifyContent="center"
       sx={{ minHeight: '100vh', bgcolor: 'background.default', px: 2 }}
     >
-      <Paper elevation={3} sx={{ width: '100%', maxWidth: 420, overflow: 'hidden' }}>
-        {}
-        <Box
-          sx={{
-            bgcolor: green[900],
-            color: '#FFFFFF',
-            py: 4,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 1,
-          }}
-        >
-          <LockOutlinedIcon fontSize="large" />
-          <Typography variant="h5" fontWeight={600}>
-            {APP_NAME}
-          </Typography>
-        </Box>
-        <Stack spacing={3} sx={{ p: 5, textAlign: 'center' }}>
-          <Typography color="text.secondary">
-            Pro pokračování se přihlaste svým doménovým účtem.
-          </Typography>
-          <Button variant="contained" size="large" startIcon={<LoginIcon />} onClick={() => login('/')}>
-            Přihlásit se
+      <Paper
+        sx={{
+          width: '100%',
+          maxWidth: 400,
+          px: { xs: 3, sm: 5 },
+          py: 5,
+          borderRadius: (t) => `${t.app.radius.card}px`,
+          boxShadow: (t) => t.app.elevation.raised,
+        }}
+      >
+        <Stack spacing={3} alignItems="center" sx={{ textAlign: 'center' }}>
+          <AppMark size={56} />
+          <Box>
+            <Typography variant="h2" component="h1">
+              Relay
+            </Typography>
+            <Typography color="text.secondary" sx={{ mt: 1, textWrap: 'balance' }}>
+              Sign in to continue.
+            </Typography>
+          </Box>
+          {/* Back to the page that asked for sign-in (a shared attachment or e-mail link), not to the
+              dashboard. The BFF accepts local URLs only. */}
+          <Button variant="contained" size="large" fullWidth onClick={() => login()}>
+            Sign in
           </Button>
         </Stack>
       </Paper>

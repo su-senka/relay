@@ -10,4 +10,8 @@ public interface ICategoriesRepository
 
     Task AddAsync(Category category);
     Task UpdateAsync(Category ctr);
+    Task DeleteAsync(Category category);
+    Task<bool> AnyAssignmentsAsync(int id);
+    /// <summary>The department the category belongs to, or null when there is no such category.</summary>
+    Task<int?> GetDepartmentIdAsync(int id);
 }

@@ -20,10 +20,10 @@ public sealed class PersonSignInSync(
     {
         var key = $"signin:{profile.Id}";
         if (cache.TryGetValue(key, out SyncState? state) && state is not null && state.Profile == profile)
-            return state.DepartmentId;
+            return state.DepartmentCode;
 
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var person = await db.People.SingleOrDefaultAsync(p => p.GUID == profile.Id, cancellationToken);
+        var person = await db.People.Include(p => p.Department).SingleOrDefaultAsync(p => p.GUID == profile.Id, cancellationToken);
 
         if (person is null)
         {
@@ -32,11 +32,11 @@ public sealed class PersonSignInSync(
         }
 
         var changed = person.DisplayName != profile.DisplayName
-                      || person.Email != profile.Email
+                      || person.Email != (string.IsNullOrWhiteSpace(profile.Email) ? null : profile.Email.Trim().ToLowerInvariant())
                       || person.Username != profile.Username;
 
         person.DisplayName = profile.DisplayName;
-        person.Email = profile.Email;
+        person.Email = string.IsNullOrWhiteSpace(profile.Email) ? null : profile.Email.Trim().ToLowerInvariant();
         person.Username = profile.Username;
         person.LastSignInAtUtc = clock.GetUtcNow().UtcDateTime;
 
@@ -45,11 +45,12 @@ public sealed class PersonSignInSync(
         if (changed)
             directory.Invalidate(profile.Id);
 
-        cache.Set(key, new SyncState(profile, person.DepartmentId), CacheLifetime);
-        return person.DepartmentId;
+        var departmentCode = person.Department?.Code;
+        cache.Set(key, new SyncState(profile, departmentCode), CacheLifetime);
+        return departmentCode;
     }
 
     public void Forget(Guid personId) => cache.Remove($"signin:{personId}");
 
-    private sealed record SyncState(SignedInProfile Profile, int? DepartmentId);
+    private sealed record SyncState(SignedInProfile Profile, int? DepartmentCode);
 }

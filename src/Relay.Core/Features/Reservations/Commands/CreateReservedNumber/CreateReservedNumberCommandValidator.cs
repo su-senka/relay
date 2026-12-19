@@ -7,8 +7,8 @@ public class CreateReservedNumberCommandValidator : AbstractValidator<CreateRese
     public CreateReservedNumberCommandValidator()
     {
         RuleFor(x => x.Number)
-            .GreaterThan((short)0)
-            .WithMessage("Number must be greater than 0");
+            .InclusiveBetween((short)1, (short)999)
+            .WithMessage("Number must be between 1 and 999");
 
         RuleFor(x => x.DepartmentId)
             .GreaterThan(0)

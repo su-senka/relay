@@ -1,35 +1,38 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MailKit.Net.Smtp;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Relay.Core.Common.Extensions;
 using Relay.Core.Common.Jobs;
+using Microsoft.Extensions.Logging;
 using Relay.Core.Contracts.Email;
 using Relay.Core.Contracts.Excel;
 using Relay.Core.Contracts.FileStorage;
 using Relay.Core.Contracts.Imaging;
 using Relay.Core.Contracts.People;
+using Relay.Core.Contracts.Manual;
 using Relay.Core.Contracts.Persistence;
 using Relay.Core.Contracts.Persistence.Repositories;
-using Relay.Core.Contracts.Push;
 using Relay.Core.Contracts.Wopi;
 using Relay.Infra.Email;
 using Relay.Infra.Email.Configuration;
 using Relay.Infra.Excel;
 using Relay.Infra.FileStorage;
+using Relay.Infra.People;
 using Relay.Infra.FileStorage.Configuration;
 using Relay.Infra.Imaging;
-using Relay.Infra.People;
-using Relay.Infra.Push;
 using Relay.Infra.Wopi;
+using Relay.Infra.Manual;
 using Relay.Infra.Persistence;
 using Relay.Infra.Persistence.Context;
 using Relay.Infra.Persistence.Jobs;
 using Relay.Infra.Persistence.Repositories;
+using System.Net;
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
 using Hangfire;
@@ -49,13 +52,12 @@ public static class ServiceCollectionExtensions
                 $"Connection string '{RelayContext.ConnectionStringKey}' is not configured.");
 
         AddOptions(services, configuration);
-        AddHttpClients(services);
+        AddHttpClients(services, configuration);
         AddDatabase(services, connectionString);
         AddRepositories(services);
         AddFileStorage(services, configuration);
         AddWopi(services, configuration);
-        AddEmail(services);
-        AddPush(services);
+        AddEmail(services, configuration);
         AddExcel(services);
         AddPeople(services);
         AddHangfire(services, connectionString);
@@ -80,7 +82,7 @@ public static class ServiceCollectionExtensions
             configuration.GetSection(SmtpSettings.SectionName));
     }
 
-    private static void AddHttpClients(IServiceCollection services)
+    private static void AddHttpClients(IServiceCollection services, IConfiguration configuration)
     {
         services.AddHttpClient();
         services.AddHttpContextAccessor();
@@ -96,9 +98,9 @@ public static class ServiceCollectionExtensions
                 .UseSqlServer(connectionString, o => o.UseHierarchyId())
                 .ConfigureWarnings(wrn => wrn.Ignore(CoreEventId.NavigationBaseIncludeIgnored))
                 .AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>());
-
+            // Parameter values (personal data) in logs: development only.
             if (sp.GetRequiredService<IHostEnvironment>().IsDevelopment())
-                options.EnableDetailedErrors().EnableSensitiveDataLogging();
+                options.EnableSensitiveDataLogging().EnableDetailedErrors();
         }, ServiceLifetime.Scoped);
         services.AddScoped<IWopiLockDbContext>(sp => sp.GetRequiredService<RelayContext>());
     }
@@ -115,6 +117,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IProfilePhotoRepository, ProfilePhotoRepository>();
         services.AddScoped<IPeopleRepository, PeopleRepository>();
+        services.AddScoped<ITeamRepository, TeamRepository>();
         services.AddScoped<IReservationsRepository, ReservationsRepository>();
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<IDepartmentsRepository, DepartmentsRepository>();
@@ -131,20 +134,23 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFileStorageService>(sp => sp.GetRequiredService<LocalFileStorageService>());
 
         services.AddScoped<IFileStorageInventory>(sp => sp.GetRequiredService<LocalFileStorageService>());
+
+        // The manual lives on the attachments volume, like email-settings.json, whatever the provider.
+        services.AddSingleton<IManualStore>(sp =>
+        {
+            var root = configuration[$"{FileStorageOptions.SectionName}:Root"];
+            var path = Path.Combine(string.IsNullOrWhiteSpace(root) ? AppContext.BaseDirectory : root, ManualStore.FileName);
+            return new ManualStore(path, sp.GetRequiredService<ILogger<ManualStore>>());
+        });
     }
 
     private static void AddWopi(IServiceCollection services, IConfiguration configuration)
     {
-        var localStorage = string.Equals(
-            configuration.GetValue<string>($"{FileStorageOptions.SectionName}:Provider"),
-            FileStorageOptions.LocalProvider,
-            StringComparison.OrdinalIgnoreCase);
-
         services
             .AddOptions<WopiOptions>()
             .Bind(configuration.GetSection(WopiOptions.SectionName))
             .Validate<IHostEnvironment>(
-                (options, environment) => IsAcceptableTokenSecret(options.TokenSecret, environment, localStorage),
+                (options, environment) => IsAcceptableTokenSecret(options.TokenSecret, environment),
                 $"Wopi:TokenSecret must be a strong random secret (>= {WopiOptions.MinimumSecretLength} chars, " +
                 "not the local-dev default) outside Development. " +
                 "Generate one with: openssl rand -base64 48")
@@ -157,25 +163,40 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient<IWopiEditorUrlResolver, CollaboraDiscoveryService>();
     }
 
-    private static bool IsAcceptableTokenSecret(string secret, IHostEnvironment environment, bool localStorage)
+    private static bool IsAcceptableTokenSecret(string secret, IHostEnvironment environment)
     {
         if (environment.IsDevelopment())
             return true;
 
         if (string.IsNullOrWhiteSpace(secret))
-            return !localStorage;
+            return false;
 
         return secret != WopiOptions.InsecureDevelopmentSecret
             && secret.Length >= WopiOptions.MinimumSecretLength;
     }
 
-    private static void AddEmail(IServiceCollection services)
+    private static void AddEmail(IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton(sp =>
+        {
+            var root = configuration["FileStorage:Root"];
+            var path = configuration["SmtpSettings:RuntimeSettingsPath"]
+                       ?? Path.Combine(string.IsNullOrWhiteSpace(root) ? AppContext.BaseDirectory : root, "email-settings.json");
+            return new EmailSettingsStore(path, sp.GetRequiredService<IOptions<SmtpSettings>>(), sp.GetRequiredService<ILogger<EmailSettingsStore>>());
+        });
+        services.AddSingleton<IEmailSettingsStore>(sp => sp.GetRequiredService<EmailSettingsStore>());
+        // the app-wide "Mention" switch, next to the e-mail mode.
+        services.AddSingleton<Relay.Core.Contracts.Notifications.INotificationSwitchesStore>(sp =>
+        {
+            var root = configuration["FileStorage:Root"];
+            var path = Path.Combine(string.IsNullOrWhiteSpace(root) ? AppContext.BaseDirectory : root, "notification-switches.json");
+            return new Relay.Infra.Notifications.NotificationSwitchesStore(path, sp.GetRequiredService<ILogger<Relay.Infra.Notifications.NotificationSwitchesStore>>());
+        });
         services.AddScoped<IEmailService, EmailService>();
-        services.AddScoped<ISmtpClient, SmtpClient>(sp =>
+        services.AddScoped<ISmtpClient, TolerantSmtpClient>(sp =>
         {
             var settings = sp.GetRequiredService<IOptions<SmtpSettings>>().Value;
-            return new SmtpClient
+            return new TolerantSmtpClient(sp.GetRequiredService<ILogger<TolerantSmtpClient>>())
             {
                 ServerCertificateValidationCallback = BuildCertificateValidator(settings)
             };
@@ -183,11 +204,6 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<IAssignmentEditedNotifier>(sp =>
             (IAssignmentEditedNotifier)sp.GetRequiredService<IEmailNotificationService>());
-    }
-
-    private static void AddPush(IServiceCollection services)
-    {
-        services.AddScoped<IPushNotificationDispatcher, NoOpPushNotificationDispatcher>();
     }
 
     private static void AddExcel(IServiceCollection services)
@@ -214,7 +230,17 @@ public static class ServiceCollectionExtensions
                 .UseSimpleAssemblyNameTypeSerializer()
                 .UseRecommendedSerializerSettings()
                 .UseFilter(dispatchContext)
-                .UseSqlServerStorage(connectionString);
+                .UseSqlServerStorage(connectionString)
+                .UseTypeResolver(typeName =>
+                {
+                    var remapped = typeName
+                        .Replace("PP.Application", "Relay.Core")
+                        .Replace("PP.Services", "Relay.Infra")
+                        .Replace("PP.Core", "Relay.Core")
+                        .Replace("PP.Infra", "Relay.Infra");
+
+                    return Type.GetType(remapped) ?? Type.GetType(typeName);
+                });
         });
 
         services.AddHangfireServer(options =>

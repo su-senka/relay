@@ -16,8 +16,6 @@ public record AssignmentResponse
 
     public required int State { get; init; }
 
-    public required int Priority { get; init; }
-
     public string? ResponsibleGuid { get; init; }
 
     public required DateTime DateStarted { get; init; }

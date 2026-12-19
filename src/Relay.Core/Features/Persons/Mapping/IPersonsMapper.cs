@@ -5,5 +5,5 @@ namespace Relay.Core.Features.Persons.Mapping;
 
 public interface IPersonsMapper
 {
-    PersonDto ToPersonDto(DirectoryPerson directoryPerson);
+    PersonDto ToPersonDto(DirectoryPerson activeDirectoryUser);
 }

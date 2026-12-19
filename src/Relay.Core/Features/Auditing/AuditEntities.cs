@@ -30,13 +30,25 @@ public static class AuditFieldKeys
     public const string Department = "Department";
     public const string Code = "Code";
     public const string SubAssignment = "SubAssignment";
+    /// <summary>The ancestor whose cancel or reopen carried this one along.</summary>
+    public const string Ancestor = "Ancestor";
     public const string Attachment = "Attachment";
+    public const string Lock = "Lock";
+    /// <summary>"Related to": the other task's id, its code and name as the label.</summary>
+    public const string Link = "Link";
 
     public static string ForRelationship(Relationship relationship) => relationship switch
     {
         Relationship.Coworker => "Coworking",
         _ => relationship.ToString(),
     };
+
+    /// <summary>
+    /// Fields that list members, one change per member coming or going (the other side empty);
+    /// the rest hold one value.
+    /// </summary>
+    public static bool IsMembership(string field)
+        => field is "Coworking" or nameof(Relationship.Solver) or nameof(Relationship.Informed) or Section or Department;
 }
 
 public interface IAuditable
@@ -66,13 +78,29 @@ public enum AssignmentChangeKind
     AttachmentAdded = 16,
     AttachmentRemoved = 17,
     SubAssignmentCreated = 18,
-    SubAssignmentCanceled = 19,
+    // Raised on delete since the start, under the name SubAssignmentCanceled; stored rows of 19 are
+    // deletes, so the name now says so.
+    SubAssignmentDeleted = 19,
     NoteAdded = 20,
     SubmittedForReview = 21,
     ReviewRejected = 22,
     ResponsibleChanged = 23,
     Shared = 24,
     Unshared = 25,
+    Locked = 26,
+    Unlocked = 27,
+    SubAssignmentCompleted = 28,
+    SubAssignmentCanceled = 29,
+    SubAssignmentReopened = 30,
+    CanceledByAncestor = 31,
+    RestoredWithAncestor = 32,
+    /// <summary>Moved in from the previous year under a new number (<see cref="AssignmentTransferredIn"/>).</summary>
+    TransferredIn = 33,
+    /// <summary>"Related to" added or removed; written on both tasks.</summary>
+    LinkAdded = 34,
+    LinkRemoved = 35,
+    /// <summary>A deleted attachment restored by a super-admin.</summary>
+    AttachmentRestored = 36,
 
     Edited = 100,
 }
@@ -120,4 +148,10 @@ public sealed class OutboxMessage
     public DateTime? ProcessedAtUtc { get; set; }
     public int Attempts { get; set; }
     public string? Error { get; set; }
+
+    /// <summary>Not sent before this: a pending notice that further quick edits merge into.</summary>
+    public DateTime? NotBeforeUtc { get; set; }
+
+    /// <summary>What may merge into this message while it waits (<c>edit:{assignment}:{actor}</c>).</summary>
+    public string? CoalesceKey { get; set; }
 }

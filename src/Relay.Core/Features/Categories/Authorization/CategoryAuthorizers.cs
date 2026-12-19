@@ -2,6 +2,7 @@ using Relay.Core.Common.Behaviors;
 using Relay.Core.Common.Security;
 using Relay.Core.Contracts.Persistence;
 using Relay.Core.Features.Categories.Commands.AddCategory;
+using Relay.Core.Features.Categories.Commands.DeleteCategory;
 using Relay.Core.Features.Categories.Commands.UpdateCategory;
 using Relay.Core.Features.Departments.Authorization;
 
@@ -21,6 +22,17 @@ public sealed class UpdateCategoryAuthorizer(
     IUnitOfWork unitOfWork) : IAuthorizer<UpdateCategoryCommand>
 {
     public Task<AuthorizationResult> AuthorizeAsync(UpdateCategoryCommand request, CancellationToken cancellationToken)
+        => DepartmentAdminGuard.AuthorizeAsync(currentUser, departmentAuthorization,
+            async () => (await unitOfWork.CategoriesRepository.GetByIdAsync(request.Id)).DepartmentId,
+            "manage this department's categories");
+}
+
+public sealed class DeleteCategoryAuthorizer(
+    ICurrentUserPrincipal currentUser,
+    IDepartmentAuthorizationService departmentAuthorization,
+    IUnitOfWork unitOfWork) : IAuthorizer<DeleteCategoryCommand>
+{
+    public Task<AuthorizationResult> AuthorizeAsync(DeleteCategoryCommand request, CancellationToken cancellationToken)
         => DepartmentAdminGuard.AuthorizeAsync(currentUser, departmentAuthorization,
             async () => (await unitOfWork.CategoriesRepository.GetByIdAsync(request.Id)).DepartmentId,
             "manage this department's categories");

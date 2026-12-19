@@ -6,7 +6,9 @@ using Relay.Core.Features.Positions.Queries.GetAllPositions;
 using Relay.Core.Features.Positions.Queries.GetPositionById;
 using Relay.Core.Features.Positions.Queries.CheckPositionExists;
 using Relay.Core.Features.Positions.Commands.AddPosition;
+using Relay.Core.Features.Positions.Commands.DeletePosition;
 using Relay.Core.Features.Positions.Commands.UpdatePosition;
+using Relay.Core.Features.Positions.Queries.CheckPositionHasAssignments;
 using Relay.Core.Features.Positions.Contracts.Queries.GetAllPositions;
 using Relay.Core.Features.Positions.Contracts.Queries.GetPositionById;
 using Relay.Core.Features.Positions.Contracts.Queries.CheckPositionExists;
@@ -109,5 +111,24 @@ public class PositionsV1Controller(IMediator mediator) : ControllerBase
         await mediator.Send(command, cancellationToken);
 
         return Ok();
+    }
+
+    [HttpGet("{id:int}/has-assignments")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<object>> HasAssignments([FromRoute] int id, CancellationToken cancellationToken)
+        => Ok(new { hasAssignments = await mediator.Send(new CheckPositionHasAssignmentsQuery(id), cancellationToken) });
+
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult> Delete([FromRoute] int id, CancellationToken cancellationToken)
+    {
+        await mediator.Send(new DeletePositionCommand(id), cancellationToken);
+        return NoContent();
     }
 }

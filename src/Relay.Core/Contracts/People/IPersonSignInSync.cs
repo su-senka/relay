@@ -4,7 +4,7 @@ public sealed record SignedInProfile(Guid Id, string DisplayName, string Email, 
 
 public interface IPersonSignInSync
 {
-    // Creates or refreshes the person from the token and returns their department id, if any.
+    // Creates or refreshes the person from the token and returns their department code, if any.
     Task<int?> SyncAsync(SignedInProfile profile, CancellationToken cancellationToken = default);
 
     // Call after changing someone's department, so their next request sees it.

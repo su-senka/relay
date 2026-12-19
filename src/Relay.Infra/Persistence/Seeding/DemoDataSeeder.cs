@@ -6,10 +6,9 @@ using Relay.Infra.Persistence.Context;
 
 namespace Relay.Infra.Persistence.Seeding;
 
-// Demo data for the local stack. The fixed people match the users of the local Keycloak realm
-// (same ids), so signing in as one of them lands on seeded work.
 public static class DemoDataSeeder
 {
+    // The fixed people are Keycloak users of the dev realm (src/Relay.AppHost/Realms): same ids.
     public static readonly Guid AdminId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     public static readonly Guid MemberId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     public static readonly Guid SolverId = Guid.Parse("33333333-3333-3333-3333-333333333333");
@@ -30,7 +29,8 @@ public static class DemoDataSeeder
         Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff"),
     ];
 
-    private const string MailDomain = "example.com";
+    // People who never sign in: they fill lists and pickers. Not in the realm.
+    private const int RandomPeopleCount = 40;
 
     public static async Task SeedAsync(RelayContext context, ILogger logger, CancellationToken ct = default)
     {
@@ -67,115 +67,117 @@ public static class DemoDataSeeder
         finance.Admins.Add(admin);
         operations.Admins.Add(admin);
 
-        var headOfFinance = new Position
+        var position = new Position
         {
             Department = finance,
             Manager = manager,
-            Abbreviation = "HFIN",
-            PositionName = "Head of Finance"
+            Abbreviation = "CFO",
+            PositionName = "Chief Financial Officer"
         };
 
         var users = UserIds
             .Select((id, i) => DemoPerson(id, $"Demo User {i + 1:D2}", $"user{i + 1:D2}", i % 2 == 0 ? finance : operations))
             .ToArray();
+        var (user01, user02, user03, user04, user05) = (users[0], users[1], users[2], users[3], users[4]);
+        var (user06, user09, user10) = (users[5], users[8], users[9]);
 
-        finance.Admins.Add(users[2]);
-        operations.Admins.Add(users[3]);
-        finance.Admins.Add(users[4]);
-        operations.Admins.Add(users[4]);
+        finance.Admins.Add(user03);
+        operations.Admins.Add(user04);
+        finance.Admins.Add(user05);
+        operations.Admins.Add(user05);
 
-        var deputyHeadOfFinance = new Position
+        var user06Position = new Position
         {
             Department = finance,
-            Manager = users[5],
-            Abbreviation = "DHFIN",
-            PositionName = "Deputy Head of Finance"
+            Manager = user06,
+            Abbreviation = "DCFO",
+            PositionName = "Deputy Chief Financial Officer"
         };
 
         var categories = new[]
         {
             new Category { Department = finance, Name = "Budgeting" },
-            new Category { Department = finance, Name = "Reporting" },
+            new Category { Department = finance, Name = "Procurement" },
             new Category { Department = operations, Name = "Facilities" }
         };
 
         var sections = new[]
         {
-            new Section { Department = finance, Name = "Accounts Payable" },
-            new Section { Department = finance, Name = "Controlling" },
-            new Section { Department = operations, Name = "Procurement" }
+            new Section { Department = finance, Name = "Accounting" },
+            new Section { Department = finance, Name = "Treasury" },
+            new Section { Department = operations, Name = "Service Desk" }
         };
 
         var tags = new[]
         {
-            new Tag { Name = "Quarterly" },
             new Tag { Name = "Audit" },
+            new Tag { Name = "Quarterly" },
             new Tag { Name = "Compliance" }
         };
 
         var assignments = new List<Assignment>
         {
             NewAssignment(admin, finance, "/1/", 0, $"{finance.Code} {yy} 001", "Annual budget plan",
-                year, State.Ongoing, Priority.High, 40,
-                category: categories[0], section: sections[0], manager: headOfFinance,
-                solver: solver, coworkerPerson: coworker, tags: [tags[0]]),
+                year, State.Ongoing, 40,
+                category: categories[0], section: sections[0], manager: position,
+                solver: solver, coworkerPerson: coworker, tags: [tags[1]]),
 
-            NewAssignment(admin, finance, "/2/", 0, $"{finance.Code} {yy} 002", "Vendor contract review",
-                year, State.Completed, Priority.Normal, 100,
+            NewAssignment(admin, finance, "/2/", 0, $"{finance.Code} {yy} 002", "Review supplier contracts",
+                year, State.Completed, 100,
                 category: categories[1], section: sections[1], solver: solver),
 
             NewAssignment(admin, finance, "/3/", 0, $"{finance.Code} {yy} 003", "Prepare next year's forecast",
-                year, State.Ongoing, Priority.Low, 10, solver: coworker, tags: [tags[2]],
+                year, State.Ongoing, 10, solver: coworker, tags: [tags[2]],
                 due: new DateTime(year, 3, 15)),
 
-            NewAssignment(admin, finance, "/4/", 0, $"{finance.Code} {yy} 004", "Cancelled offsite planning",
-                year, State.Canceled, Priority.Normal, 0, category: categories[0]),
+            NewAssignment(admin, finance, "/4/", 0, $"{finance.Code} {yy} 004", "Cancelled winter offsite",
+                year, State.Canceled, 0, category: categories[0]),
 
-            NewAssignment(member, operations, "/5/", 0, $"{operations.Code} {yy} 001", "Office safety inspections",
-                year, State.Ongoing, Priority.Normal, 60,
+            NewAssignment(member, operations, "/5/", 0, $"{operations.Code} {yy} 001", "Office move checklist",
+                year, State.Ongoing, 60,
                 category: categories[2], section: sections[2], solver: member)
         };
 
-        assignments.Add(NewAssignment(admin, finance, "/1/1/", 1, $"{finance.Code} {yy} 001 001", "Collect department budget requests",
-            year, State.Ongoing, Priority.Normal, 70, parent: assignments[0], solver: solver));
-        assignments.Add(NewAssignment(admin, finance, "/1/2/", 1, $"{finance.Code} {yy} 001 002", "Consolidate travel costs",
-            year, State.Completed, Priority.Low, 100, parent: assignments[0], coworkerPerson: coworker));
+        assignments.Add(NewAssignment(admin, finance, "/1/1/", 1, $"{finance.Code} {yy} 001 001", "Collect department estimates",
+            year, State.Ongoing, 70, parent: assignments[0], solver: solver));
+        assignments.Add(NewAssignment(admin, finance, "/1/2/", 1, $"{finance.Code} {yy} 001 002", "Payroll system training",
+            year, State.Completed, 100, parent: assignments[0], coworkerPerson: coworker));
 
         assignments[0].AddParticipant(admin.GUID, Relationship.Coworker, admin);
         assignments[1].AddParticipant(admin.GUID, Relationship.Informed, admin);
         assignments[2].AddParticipant(admin.GUID, Relationship.Solver, admin);
 
-        assignments[1].AddParticipant(users[8].GUID, Relationship.Coworker, users[8]);
-        assignments[4].AddParticipant(users[9].GUID, Relationship.Coworker, users[9]);
+        assignments[1].AddParticipant(user09.GUID, Relationship.Coworker, user09);
+        assignments[4].AddParticipant(user10.GUID, Relationship.Coworker, user10);
 
         Bogus.Randomizer.Seed = new Random(4242);
         var faker = new Bogus.Faker("en");
 
-        var randomPeople = Enumerable.Range(0, 40)
-            .Select(_ =>
+        var randomPeople = Enumerable.Range(0, RandomPeopleCount)
+            .Select(i =>
             {
                 var first = faker.Name.FirstName();
                 var last = faker.Name.LastName();
+                var username = $"{first}.{last}".ToLowerInvariant();
                 return new Person
                 {
                     GUID = faker.Random.Guid(),
                     DisplayName = $"{first} {last}",
-                    Email = faker.Internet.Email(first, last, MailDomain).ToLowerInvariant(),
-                    Username = faker.Internet.UserName(first, last).ToLowerInvariant(),
-                    Department = faker.PickRandom(finance, operations)
+                    Username = username,
+                    Email = $"{username}@example.com",
+                    Department = i % 2 == 0 ? finance : operations,
                 };
             })
             .ToList();
 
-        var fixedPeople = new[] { admin, member, solver, coworker, manager }.Concat(users).ToArray();
+        Person[] fixedPeople = [admin, member, solver, coworker, manager, .. users];
         var peopleByDepartment = fixedPeople.Concat(randomPeople)
             .GroupBy(p => p.Department!.Code)
             .ToDictionary(g => g.Key, g => g.ToList());
 
-        var titleVerbs = new[] { "Review", "Plan", "Prepare", "Audit", "Update", "Assess", "Consolidate", "Renew", "Document", "Report on" };
-        var titleNouns = new[] { "supplier invoices", "headcount plan", "IT assets", "travel policy", "insurance cover", "cash flow", "lease agreements", "security controls", "training budget", "inventory" };
+        var titleVerbs = new[] { "Review", "Update", "Plan", "Prepare", "Approve", "Assess", "Audit", "Renew", "Document", "Check" };
+        var titleNouns = new[] { "budget", "vendor list", "inventory", "staffing plan", "policy", "equipment", "forecast", "security checklist", "contracts", "supplies" };
         var randomStates = new[] { State.Ongoing, State.Completed, State.Canceled };
-        var randomPriorities = new[] { Priority.High, Priority.Normal, Priority.Low };
 
         var nextPath = 100;
         var nextCode = new Dictionary<int, int> { [finance.Code] = 100, [operations.Code] = 100 };
@@ -214,7 +216,7 @@ public static class DemoDataSeeder
             var due = new DateTime(year, faker.Random.Int(1, 12), faker.Random.Int(1, 28));
 
             var a = NewAssignment(author, department, path, 0, code, name,
-                year, state, faker.PickRandom(randomPriorities), percent,
+                year, state, percent,
                 category: category, section: section, solver: sv, coworkerPerson: cw, tags: tagPick, due: due);
             assignments.Add(a);
 
@@ -238,21 +240,21 @@ public static class DemoDataSeeder
                 Assignment = assignments[0],
                 Author = solver,
                 DateCreated = new DateTime(year, 2, 3, 9, 15, 0),
-                Text = "First drafts are in from three departments, waiting on the rest."
+                Text = "The February estimates are in, waiting for Operations to confirm theirs."
             },
             new Comment
             {
                 Assignment = assignments[0],
                 Author = admin,
                 DateCreated = new DateTime(year, 2, 4, 14, 40, 0),
-                Text = "Thanks. Please align the travel figures with Operations before Friday."
+                Text = "Thanks. Please line up the training date with HR."
             },
             new Comment
             {
                 Assignment = assignments[2],
                 Author = coworker,
                 DateCreated = new DateTime(year, 3, 20, 8, 5, 0),
-                Text = "Some inputs are still missing, I've sent a reminder."
+                Text = "Some departments still haven't sent their numbers, chasing them."
             }
         };
 
@@ -261,7 +263,7 @@ public static class DemoDataSeeder
         context.People.AddRange(randomPeople);
         context.Comments.AddRange(comments);
         context.Comments.AddRange(randomComments);
-        context.Positions.AddRange(headOfFinance, deputyHeadOfFinance);
+        context.Positions.AddRange(position, user06Position);
         context.Categories.AddRange(categories);
         context.Sections.AddRange(sections);
         context.Tags.AddRange(tags);
@@ -284,7 +286,6 @@ public static class DemoDataSeeder
         string name,
         int year,
         State state,
-        Priority priority,
         int percentFinished,
         Assignment? parent = null,
         Category? category = null,
@@ -301,7 +302,7 @@ public static class DemoDataSeeder
         var assignment = Assignment.Create(
             createdByGuid: createdBy.GUID,
             name: name,
-            description: $"Demo task \"{name}\" created by the local seed.",
+            description: $"Demo assignment \"{name}\" created by the local seed.",
             year: year,
             level: level,
             parentId: null,
@@ -309,8 +310,7 @@ public static class DemoDataSeeder
             dateStarted: started,
             dateOfExpectedCompletion: due.Value,
             percentFinished: percentFinished,
-            dateCreated: started.AddDays(-5),
-            priority: priority);
+            dateCreated: started.AddDays(-5));
 
         assignment.CreatedBy = createdBy;
         assignment.Parent = parent;
@@ -342,7 +342,7 @@ public static class DemoDataSeeder
         GUID = id,
         DisplayName = displayName,
         Username = username,
-        Email = $"{username}@{MailDomain}",
-        Department = department
+        Email = $"{username}@example.com",
+        Department = department,
     };
 }

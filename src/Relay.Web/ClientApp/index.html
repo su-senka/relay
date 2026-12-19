@@ -3,7 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>Relay</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- First paint matches the app canvas (neutral[100] / neutral[950] in theme/tokens.ts), so a dark
+         system doesn't flash white before the JavaScript loads. -->
+    <style>
+      html { background: #f1f1f1; }
+      @media (prefers-color-scheme: dark) { html { background: #0f0f0f; } }
+    </style>
   </head>
   <body>
     <div id="root"></div>

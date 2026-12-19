@@ -7,7 +7,7 @@ import {
   Button,
   Divider,
   IconButton,
-  Paper,
+  Skeleton,
   Stack,
   Tooltip,
   Typography,
@@ -20,25 +20,44 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { EmptyState } from './EmptyState';
 import { QueryStateGate } from './QueryStateGate';
 import { RichTextEditor } from './RichTextEditor';
+import { Surface } from './Surface';
 import { UserAvatar } from './UserAvatar';
+import { useCommentDraft } from '../hooks/useCommentDraft';
 import { useProfilePhotoVersions } from '../hooks/useProfilePhoto';
 import { formatDateTime } from '../lib/format';
-import { safeHtml } from '../lib/sanitize';
+import { isMac } from '../lib/platform';
+import { isEmptyRichText, trimEmptyParagraphs } from '../lib/richText';
+import { RichHtml } from './RichHtml';
+import { useToast } from '../context/toast';
+import { addedInformedMessage } from '../lib/mentions';
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status === 403) {
-    return 'Nemáte oprávnění komentovat tento úkol. Komentovat mohou pouze zúčastněné osoby a správci.';
+    return 'You can\'t comment on this task. Only the people on it and admins can comment.';
   }
-  return 'Operace se nezdařila. Zkuste to prosím znovu.';
+  return 'Something went wrong. Please try again.';
 }
 
 
-export function CommentsSection({ assignmentId }: { assignmentId: number }) {
-  const { data: user } = useUser();
+/**
+ * Comments with the editor on top. `plain` drops the card and uses a section label, for when the
+ * section already sits inside a panel (the list's inspector).
+ */
+export function CommentsSection({ assignmentId, plain = false }: { assignmentId: number; plain?: boolean }) {
+  const { data: user, isPending: userPending } = useUser();
   const queryClient = useQueryClient();
+  const toast = useToast();
+  const draft = useCommentDraft(user?.id ?? undefined, assignmentId);
 
   const [text, setText] = useState('<p></p>');
-  
+  // The editor reads `value` only when it mounts and the user loads asynchronously: it is not mounted until the draft of this person and task has been read into `text`. The
+  // same step runs again when the inspector shows another task.
+  const draftFor = `${user?.id ?? ''}:${assignmentId}`;
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  if (!userPending && loadedFor !== draftFor) {
+    setLoadedFor(draftFor);
+    setText(draft.read() ?? '<p></p>');
+  }
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
 
@@ -47,7 +66,7 @@ export function CommentsSection({ assignmentId }: { assignmentId: number }) {
     queryFn: () => commentsApi.forAssignment(assignmentId),
   });
 
-  
+
   const photoVersions = useProfilePhotoVersions(
     comments.data?.comments.map((c) => c.author.guid) ?? [],
   );
@@ -56,11 +75,19 @@ export function CommentsSection({ assignmentId }: { assignmentId: number }) {
 
   const addMutation = useMutation({
     mutationFn: () =>
-      commentsApi.add({ assignmentId, text: text.trim(), authorGuid: user!.id! }, idempotencyKey),
-    onSuccess: () => {
+      commentsApi.add({ assignmentId, text: trimEmptyParagraphs(text), authorGuid: user!.id! }, idempotencyKey),
+    onSuccess: (response) => {
+      draft.clear();
       setText('<p></p>');
       setIdempotencyKey(crypto.randomUUID());
       invalidate();
+      // A mention added people as Informed: say who, and show them in People.
+      const added = addedInformedMessage(response.addedInformed);
+      if (added) {
+        toast(added);
+        void queryClient.invalidateQueries({ queryKey: ['assignments', 'detail', assignmentId] });
+        void queryClient.invalidateQueries({ queryKey: ['changes', assignmentId] });
+      }
     },
   });
 
@@ -70,32 +97,49 @@ export function CommentsSection({ assignmentId }: { assignmentId: number }) {
     onSettled: () => setCommentToDelete(null),
   });
 
-  const isEmpty = text === '' || text === '<p></p>';
+  const isEmpty = isEmptyRichText(text);
   const canSubmit = !isEmpty && !addMutation.isPending && !!user?.id;
 
-  return (
-    <Paper variant="outlined" sx={{ p: 2.5 }}>
-      <Typography variant="subtitle1" sx={{ mb: 1.5 }}>
-        Komentáře
-      </Typography>
-
+  // In the inspector (`plain`) the comments are part of the panel, not a card of their own.
+  const body = (
+    <>
       <Stack spacing={1} sx={{ mb: 2.5 }}>
-        <RichTextEditor
-          key={idempotencyKey}
-          value={text}
-          onChange={setText}
-          minRows={2}
-          disabled={addMutation.isPending}
-        />
+        {loadedFor === draftFor ? (
+          <RichTextEditor
+            key={`${idempotencyKey}:${draftFor}`}
+            value={text}
+            onChange={(html) => {
+              setText(html);
+              draft.save(html);
+            }}
+            minRows={2}
+            assignmentId={assignmentId}
+            disabled={addMutation.isPending}
+            onSubmit={() => canSubmit && addMutation.mutate()}
+          />
+        ) : (
+          // The final size, so the page does not jump when the user arrives.
+          <Skeleton variant="rounded" height={104} />
+        )}
+        {draft.saved && (
+          <Typography variant="caption" color="text.secondary">
+            Draft saved
+          </Typography>
+        )}
         <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button
-            variant="contained"
-            endIcon={<SendIcon />}
-            disabled={!canSubmit}
-            onClick={() => addMutation.mutate()}
-          >
-            Přidat komentář
-          </Button>
+          {/* A disabled button does not fire mouse events, so the tooltip hangs on a span. */}
+          <Tooltip title={isMac() ? 'Send (⌘↵)' : 'Send (Ctrl+Enter)'}>
+            <span>
+              <Button
+                variant="contained"
+                endIcon={<SendIcon />}
+                disabled={!canSubmit}
+                onClick={() => addMutation.mutate()}
+              >
+                Add comment
+              </Button>
+            </span>
+          </Tooltip>
         </Box>
       </Stack>
       {(addMutation.isError || deleteMutation.isError) && (
@@ -106,7 +150,7 @@ export function CommentsSection({ assignmentId }: { assignmentId: number }) {
 
       <QueryStateGate isPending={comments.isPending} error={comments.error}>
         {comments.data?.comments.length === 0 ? (
-          <EmptyState message="Zatím žádné komentáře." />
+          <EmptyState compact message="No comments yet." />
         ) : (
           <Stack spacing={2} divider={<Divider />}>
             {comments.data?.comments.map((comment) => (
@@ -124,20 +168,10 @@ export function CommentsSection({ assignmentId }: { assignmentId: number }) {
                       {formatDateTime(comment.dateCreated)}
                     </Typography>
                   </Stack>
-                  <Box
-                    component="div"
-                    sx={{
-                      fontSize: '0.875rem',
-                      '& p': { margin: '0 0 0.4em' },
-                      '& p:last-child': { marginBottom: 0 },
-                      '& ul, & ol': { paddingLeft: '1.5em', margin: '0 0 0.4em' },
-                      '& li p': { margin: 0 },
-                    }}
-                    dangerouslySetInnerHTML={{ __html: safeHtml(comment.text) }}
-                  />
+                  <RichHtml html={comment.text} gap="0.4em" sx={{ fontSize: '0.875rem' }} />
                 </Box>
                 {user?.id === comment.author.guid && (
-                  <Tooltip title="Smazat komentář">
+                  <Tooltip title="Delete comment">
                     <IconButton
                       size="small"
                       onClick={() => setCommentToDelete(comment.id)}
@@ -155,11 +189,22 @@ export function CommentsSection({ assignmentId }: { assignmentId: number }) {
 
       <ConfirmDialog
         open={commentToDelete !== null}
-        title="Smazat komentář"
-        text="Opravdu chcete tento komentář smazat? Akci nelze vrátit."
+        title="Delete comment"
+        text="Delete this comment? This can't be undone."
         onConfirm={() => commentToDelete !== null && deleteMutation.mutate(commentToDelete)}
         onClose={() => setCommentToDelete(null)}
       />
-    </Paper>
+    </>
+  );
+
+  return plain ? (
+    <Box>
+      <Typography variant="subtitle2" component="h3" sx={{ mb: 1.5 }}>
+        Comments
+      </Typography>
+      {body}
+    </Box>
+  ) : (
+    <Surface title="Comments">{body}</Surface>
   );
 }

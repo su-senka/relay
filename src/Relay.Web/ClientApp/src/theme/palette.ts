@@ -1,45 +1,73 @@
 import { alpha, type PaletteMode, type PaletteOptions } from '@mui/material';
-import { gray, green, semantic } from './tokens';
+import { dataPalette, neutral } from './tokens';
 
-
+/**
+ * Two hand-stepped palettes rather than one flipped programmatically. The accent is ink
+ *: near-black in light mode, near-white in dark, so the
+ * primary button and the active nav item never borrow a status hue. MUI's `error`, `warning`,
+ * `info` and `success` slots (alerts) take the status tokens; their light/dark variants are
+ * derived by MUI.
+ */
 export function getPalette(mode: PaletteMode): PaletteOptions {
-  const s = semantic[mode];
+  const data = dataPalette[mode];
 
   if (mode === 'dark') {
     return {
       mode,
-      primary: { main: green[500], contrastText: '#FFFFFF' },
-      secondary: { main: gray[400], contrastText: gray[950] },
-      error: { main: s.error },
-      warning: { main: s.warning },
-      info: { main: s.info },
-      success: { main: s.success },
-      background: { default: gray[950], paper: gray[900] },
-      text: { primary: gray[50], secondary: gray[400] },
-      divider: gray[800],
+      primary: {
+        main: neutral[50],
+        light: neutral[0],
+        dark: neutral[300],
+        contrastText: neutral[950],
+      },
+      secondary: { main: neutral[300], contrastText: neutral[950] },
+      error: { main: data.danger },
+      warning: { main: data.warning },
+      info: { main: data.info },
+      success: { main: data.success },
+      background: { default: neutral[950], paper: neutral[900] },
+      text: {
+        primary: neutral[50],
+        secondary: neutral[400],
+        disabled: neutral[600],
+      },
+      divider: 'rgba(255, 255, 255, 0.10)',
       action: {
-        hover: alpha(green[400], 0.12),
-        selected: alpha(green[500], 0.24),
-        focus: alpha(green[400], 0.18),
+        hover: 'rgba(255, 255, 255, 0.06)',
+        selected: 'rgba(255, 255, 255, 0.10)',
+        focus: alpha(data.focus, 0.32),
+        disabled: neutral[700],
+        disabledBackground: 'rgba(255, 255, 255, 0.08)',
       },
     };
   }
 
   return {
     mode,
-    primary: { main: green[500], contrastText: '#FFFFFF' },
-    secondary: { main: gray[600], contrastText: '#FFFFFF' },
-    error: { main: s.error },
-    warning: { main: s.warning },
-    info: { main: s.info },
-    success: { main: s.success },
-    background: { default: gray[50], paper: '#FFFFFF' },
-    text: { primary: gray[900], secondary: gray[600] },
-    divider: gray[200],
+    primary: {
+      main: neutral[900],
+      light: neutral[700],
+      dark: neutral[950],
+      contrastText: neutral[0],
+    },
+    secondary: { main: neutral[600], contrastText: neutral[0] },
+    error: { main: data.danger },
+    warning: { main: data.warning },
+    info: { main: data.info },
+    success: { main: data.success },
+    background: { default: neutral[100], paper: neutral[0] },
+    text: {
+      primary: neutral[900],
+      secondary: neutral[600],
+      disabled: neutral[400],
+    },
+    divider: 'rgba(0, 0, 0, 0.08)',
     action: {
-      hover: alpha(green[500], 0.08),
-      selected: alpha(green[500], 0.16),
-      focus: alpha(green[500], 0.12),
+      hover: 'rgba(0, 0, 0, 0.04)',
+      selected: 'rgba(0, 0, 0, 0.06)',
+      focus: alpha(data.focus, 0.24),
+      disabled: neutral[400],
+      disabledBackground: neutral[150],
     },
   };
 }

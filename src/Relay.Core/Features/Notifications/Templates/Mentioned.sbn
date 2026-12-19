@@ -1,0 +1,7 @@
+<div class="line"><h3>
+    {{ author_name | html.escape }} mentioned you on task <a href="{{ assignment_uri | html.escape }}">{{ assignment_code | html.escape }}</a>{{ if added }} and added you as Informed{{ end }}.
+  </h3></div>
+
+<div class="line"><h3><b>Task name: </b><a href="{{ assignment_uri | html.escape }}">{{ assignment_name | html.escape }}</a></h3></div>
+
+<div class="line"><h4><b>Where: </b>{{ where | html.escape }}</h4></div>

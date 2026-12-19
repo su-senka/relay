@@ -5,13 +5,13 @@ import { useProfilePhotoBlob } from '../hooks/useProfilePhoto';
 import { initials } from '../lib/format';
 
 interface UserAvatarProps extends Omit<AvatarProps, 'src' | 'children'> {
-  
+
   guid?: string | null;
-  
+
   name?: string | null;
-  
+
   version?: number;
-  
+
   size?: number;
 }
 
@@ -37,8 +37,10 @@ export const UserAvatar = forwardRef<HTMLDivElement, UserAvatarProps>(function U
     <Avatar
       ref={ref}
       src={url}
-      
-      sx={[{ width: size, height: size }, ...(Array.isArray(sx) ? sx : [sx])]}
+
+      // Initials scale with the circle (at the default font size they spilled out of a 24px avatar),
+      // never under 12px, the smallest text the app uses.
+      sx={[{ width: size, height: size, fontSize: Math.max(12, Math.round(size * 0.42)) }, ...(Array.isArray(sx) ? sx : [sx])]}
       {...rest}
     >
       {!url && initials(name ?? '?')}

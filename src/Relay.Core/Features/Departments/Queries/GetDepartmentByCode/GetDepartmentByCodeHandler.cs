@@ -13,8 +13,10 @@ public class GetDepartmentByCodeHandler(IUnitOfWork unitOfWork, IPeopleDirectory
 {
     public async Task<DepartmentResponse> Handle(GetDepartmentByCodeQuery request, CancellationToken cancellationToken)
     {
+        // A department code from the login claim that Relay has no department for is a 404, not the 500 the
+        // old ArgumentNullException gave.
         var department = await unitOfWork.DepartmentRepository.GetByDepartmentCodeAsync(request.DepartmentCode)
-            ?? throw new ArgumentNullException(nameof(request.DepartmentCode));
+            ?? throw new KeyNotFoundException($"Department {request.DepartmentCode} was not found.");
 
         var bo = new DepartmentDto
         {

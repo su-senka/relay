@@ -1,13 +1,7 @@
 import DeleteIcon from '@mui/icons-material/Delete';
 import DownloadIcon from '@mui/icons-material/Download';
 import { Box, Button, Paper, Typography } from '@mui/material';
-
-function recordsLabel(count: number) {
-  if (count === 1) return 'záznam';
-  if (count >= 2 && count <= 4) return 'záznamy';
-  return 'záznamů';
-}
-
+import { plural } from '../lib/plural';
 
 export function BulkActionBar({
   count,
@@ -15,14 +9,19 @@ export function BulkActionBar({
   onDelete,
   onCancel,
   deleting,
+  open,
+  cancelLabel = 'Cancel',
 }: {
   count: number;
   onExport: () => void;
   onDelete: () => void;
   onCancel: () => void;
   deleting?: boolean;
+  /** Keep the bar up with nothing ticked yet (an explicit selection mode). Default: only while something is. */
+  open?: boolean;
+  cancelLabel?: string;
 }) {
-  if (count === 0) return null;
+  if (!(open ?? count > 0)) return null;
 
   return (
     <Paper
@@ -38,17 +37,17 @@ export function BulkActionBar({
       }}
     >
       <Typography variant="body2" fontWeight={500}>
-        Vybráno {count} {recordsLabel(count)}
+        {count} {plural(count, ['item', 'items'])} selected
       </Typography>
       <Box sx={{ flexGrow: 1 }} />
-      <Button size="small" startIcon={<DownloadIcon />} onClick={onExport} disabled={deleting}>
-        Export
+      <Button size="small" startIcon={<DownloadIcon />} onClick={onExport} disabled={deleting || count === 0}>
+        Export selected
       </Button>
-      <Button size="small" color="error" startIcon={<DeleteIcon />} onClick={onDelete} disabled={deleting}>
-        Smazat
+      <Button size="small" color="error" startIcon={<DeleteIcon />} onClick={onDelete} disabled={deleting || count === 0}>
+        Delete
       </Button>
       <Button size="small" onClick={onCancel} disabled={deleting}>
-        Zrušit
+        {cancelLabel}
       </Button>
     </Paper>
   );

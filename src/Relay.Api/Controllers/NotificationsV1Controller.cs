@@ -2,7 +2,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Relay.Core.Contracts.Persistence;
-using Relay.Core.Domain.Entities;
+using Relay.Core.Contracts.Persistence.Repositories;
 using Relay.Core.Extensions;
 
 using Relay.Core.Features.Notifications.Contracts;
@@ -86,12 +86,14 @@ public class NotificationsV1Controller(IUnitOfWork unitOfWork) : ControllerBase
         return NoContent();
     }
 
-    private static NotificationResponse ToResponse(Notification n) => new()
+    private static NotificationResponse ToResponse(NotificationView n) => new()
     {
         Id = n.Id,
         Type = n.Type.ToString(),
         Message = n.Message,
         AssignmentId = n.AssignmentId,
+        AssignmentCode = n.AssignmentCode,
+        AssignmentName = n.AssignmentName,
 
         CreatedAt = DateTime.SpecifyKind(n.CreatedAt, DateTimeKind.Utc),
         IsRead = n.ReadAt != null,

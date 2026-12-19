@@ -12,7 +12,7 @@ public class AttachmentsRepository(RelayContext context) : IAttachmentsRepositor
     public async Task<Attachment> GetByIdAsync(int id)
     {
         var attachment = await context.Attachments.FindAsync(id) ??
-            throw new Exception($"Attachment with ID: {id} does not exist.");
+            throw new KeyNotFoundException($"Attachment {id} was not found.");
 
         return attachment;
     }
@@ -32,8 +32,7 @@ public class AttachmentsRepository(RelayContext context) : IAttachmentsRepositor
         var query = BuildQuery(filters);
         var total = await query.CountAsync();
 
-        var items = await query
-            .OrderBy(x => x.DateInserted)
+        var items = await Sorted(query, filters.Sort)
             .Skip(filters.Skip)
             .Take(filters.Take)
             .ToListAsync();
@@ -41,18 +40,40 @@ public class AttachmentsRepository(RelayContext context) : IAttachmentsRepositor
         return (items, total);
     }
 
+    /// <summary>The rows of the admin list without paging (the Excel export asks for one more than its cap to detect overflow).</summary>
+    public async Task<IReadOnlyList<Attachment>> GetForExportAsync(AttachmentGridFilters filters, int take, CancellationToken ct = default)
+        => await Sorted(BuildQuery(filters), filters.Sort).Take(take).ToListAsync(ct);
+
+    // Id breaks ties so paging is stable.
+    private static IOrderedQueryable<Attachment> Sorted(IQueryable<Attachment> query, AttachmentSort sort) => sort switch
+    {
+        AttachmentSort.DateInsertedAsc => query.OrderBy(x => x.DateInserted).ThenBy(x => x.Id),
+        AttachmentSort.NameAsc => query.OrderBy(x => x.Name).ThenBy(x => x.Id),
+        AttachmentSort.SizeDesc => query.OrderByDescending(x => x.SizeBytes).ThenByDescending(x => x.Id),
+        _ => query.OrderByDescending(x => x.DateInserted).ThenByDescending(x => x.Id),
+    };
+
     private IQueryable<Attachment> BuildQuery(AttachmentGridFilters filters)
     {
         int? sectionId = filters.Section?.Id;
 
+        // The Assignment global query filter (soft-deleted tasks) applies through the required navigation,
+        // so a deleted task's attachments are not listed.
         var query = context.Attachments
+            .AsNoTracking()
             .Include(x => x.Assignment)
-                .ThenInclude(x => x.AssignmentDepartments)
-                    .ThenInclude(x => x.Department)
-            .Where(x =>
-                x.Assignment.AssignmentDepartments.Any(u => u.DepartmentId == filters.DepartmentId) &&
-                x.Assignment.Year == filters.Year)
-            .AsQueryable();
+                .ThenInclude(x => x.PrimaryDepartment)
+            .Where(x => x.Assignment.Year == filters.Year);
+
+        if (filters.DepartmentId is { } departmentId)
+            query = query.Where(x => x.Assignment.AssignmentDepartments.Any(u => u.DepartmentId == departmentId));
+
+        query = filters.State switch
+        {
+            AttachmentStateFilter.Active => query.Where(x => !x.IsHidden),
+            AttachmentStateFilter.Deleted => query.Where(x => x.IsHidden),
+            _ => query,
+        };
 
         query = ApplyFilters(
             sectionId,
@@ -108,7 +129,9 @@ public class AttachmentsRepository(RelayContext context) : IAttachmentsRepositor
         if (string.IsNullOrEmpty(assName))
             return query;
 
-        query = query.Where(x => x.Assignment.Name.Trim().Contains(assName.Trim(), StringComparison.CurrentCultureIgnoreCase));
+        // Contains(.., IgnoreCase) does not translate; the database collation is case-insensitive.
+        var needle = assName.Trim();
+        query = query.Where(x => x.Assignment.Name.Contains(needle));
 
         return query;
     }
@@ -157,7 +180,8 @@ public class AttachmentsRepository(RelayContext context) : IAttachmentsRepositor
         if (string.IsNullOrEmpty(name))
             return query;
 
-        query = query.Where(x => x.Name.Trim().Contains(name.Trim(), StringComparison.CurrentCultureIgnoreCase));
+        var needle = name.Trim();
+        query = query.Where(x => x.Name.Contains(needle));
 
         return query;
     }
@@ -195,5 +219,26 @@ public class AttachmentsRepository(RelayContext context) : IAttachmentsRepositor
             .ToListAsync(ct);
 
         return rows.Select(r => (r.FilePath, r.IsHidden)).ToList();
+    }
+
+    public async Task<IReadOnlyList<(int Id, string FilePath)>> GetRowsWithoutSizeAsync(int afterId, int take, CancellationToken ct = default)
+    {
+        var rows = await context.Attachments
+            .Where(a => a.SizeBytes == null && a.Id > afterId)
+            .OrderBy(a => a.Id)
+            .Take(take)
+            .Select(a => new { a.Id, a.FilePath })
+            .ToListAsync(ct);
+
+        return rows.Select(r => (r.Id, r.FilePath)).ToList();
+    }
+
+    // ExecuteUpdate: a backfill is no user edit, so it neither audits nor touches DateModified.
+    public async Task SetSizesAsync(IReadOnlyDictionary<int, long> sizes, CancellationToken ct = default)
+    {
+        foreach (var (id, size) in sizes)
+            await context.Attachments
+                .Where(a => a.Id == id)
+                .ExecuteUpdateAsync(s => s.SetProperty(a => a.SizeBytes, (long?)size), ct);
     }
 }

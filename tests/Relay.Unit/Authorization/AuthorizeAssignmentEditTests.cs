@@ -1,4 +1,3 @@
-using Relay.Core.Extensions;
 using System.Security.Claims;
 using NSubstitute;
 using Shouldly;
@@ -30,6 +29,9 @@ public sealed class AuthorizeAssignmentEditTests
     private static Person P(Guid guid, Guid? deputy = null) => new() { GUID = guid, DeputyGuid = deputy };
 
     private static Assignment Assignment(Person creator, int? parentId, params Person[] participants)
+        => Assignment(creator, parentId, Relationship.Coworker, participants);
+
+    private static Assignment Assignment(Person creator, int? parentId, Relationship relationship, params Person[] participants)
     {
         var assignment = Relay.Core.Domain.Entities.Assignment.Create(
             createdByGuid: creator.GUID, name: "n", description: "", year: 2025, level: 1,
@@ -37,8 +39,9 @@ public sealed class AuthorizeAssignmentEditTests
             percentFinished: 0, dateCreated: default);
         assignment.Id = AssignmentId;
         assignment.CreatedBy = creator;
+        assignment.Responsible = creator;
         foreach (var p in participants)
-            assignment.AddParticipant(p.GUID, Relationship.Coworker, p);
+            assignment.AddParticipant(p.GUID, relationship, p);
         return assignment;
     }
 
@@ -51,6 +54,36 @@ public sealed class AuthorizeAssignmentEditTests
 
         (await sut.AuthorizeAssignmentEdit(AssignmentId, Department, caller)).ShouldBeTrue();
         await assignments.DidNotReceive().GetByIdAsync(Arg.Any<int>());
+    }
+
+    [Fact]
+    public async Task CallerWithNoPeopleRow_WhoIsNotInvolved_IsRefused_NotAnException()
+    {
+        var caller = Guid.NewGuid();
+        var (sut, _, assignments, people) = Build();
+        people.GetByGuidAsync(caller).Returns<Person>(_ => throw new KeyNotFoundException());
+        assignments.GetByIdAsync(AssignmentId).Returns(Assignment(creator: P(Guid.NewGuid()), parentId: 1));
+
+        (await sut.AuthorizeAssignmentEdit(AssignmentId, Department, caller)).ShouldBeFalse();
+        await people.DidNotReceive().GetByGuidAsync(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task TwoChecksOnOneAssignmentInOneInstance_LookUpTheDepartmentAndItsAdminsOnce()
+    {
+        var caller = Guid.NewGuid();
+        var (sut, departments, assignments, _) = Build();
+        assignments.GetDepartmentIdAsync(AssignmentId).Returns(Department);
+        departments.IsDepartmentAdminAsync(Department, caller).Returns(false);
+        assignments.GetByIdAsync(AssignmentId).Returns(Assignment(creator: P(caller), parentId: 1));
+        var user = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, caller.ToString())], "test"));
+
+        (await sut.CanEditAssignmentAsync(AssignmentId, user)).ShouldBeTrue();
+        (await sut.CanReadAttachmentsAsync(AssignmentId, user)).ShouldBeTrue();
+
+        await assignments.Received(1).GetDepartmentIdAsync(AssignmentId);
+        await departments.Received(1).IsDepartmentAdminAsync(Department, caller);
     }
 
     [Fact]
@@ -98,6 +131,53 @@ public sealed class AuthorizeAssignmentEditTests
     }
 
     [Fact]
+    public async Task Informed_IsDenied()
+    {
+        var caller = Guid.NewGuid();
+        var (sut, _, assignments, _) = Build();
+        assignments.GetByIdAsync(AssignmentId)
+            .Returns(Assignment(creator: P(Guid.NewGuid()), parentId: 1, Relationship.Informed, P(caller)));
+
+        (await sut.AuthorizeAssignmentEdit(AssignmentId, Department, caller)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task DeputyOfInformed_IsDenied()
+    {
+        var caller = Guid.NewGuid();
+        var (sut, _, assignments, _) = Build();
+        assignments.GetByIdAsync(AssignmentId)
+            .Returns(Assignment(creator: P(Guid.NewGuid()), parentId: 1, Relationship.Informed, P(Guid.NewGuid(), deputy: caller)));
+
+        (await sut.AuthorizeAssignmentEdit(AssignmentId, Department, caller)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Solver_IsAllowed()
+    {
+        var caller = Guid.NewGuid();
+        var (sut, _, assignments, _) = Build();
+        assignments.GetByIdAsync(AssignmentId)
+            .Returns(Assignment(creator: P(Guid.NewGuid()), parentId: 1, Relationship.Solver, P(caller)));
+
+        (await sut.AuthorizeAssignmentEdit(AssignmentId, Department, caller)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task DeputyOfResponsible_IsAllowed()
+    {
+        var caller = Guid.NewGuid();
+        var (sut, _, assignments, _) = Build();
+        var assignment = Assignment(creator: P(Guid.NewGuid()), parentId: 1);
+        var responsible = P(Guid.NewGuid(), deputy: caller);
+        assignment.AssignResponsible(responsible.GUID);
+        assignment.Responsible = responsible;
+        assignments.GetByIdAsync(AssignmentId).Returns(assignment);
+
+        (await sut.AuthorizeAssignmentEdit(AssignmentId, Department, caller)).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Root_DepartmentManagerOrDeputy_IsAllowed()
     {
         var caller = Guid.NewGuid();
@@ -126,7 +206,7 @@ public sealed class AuthorizeAssignmentEditTests
         var caller = Guid.NewGuid();
         var (sut, _, assignments, _) = Build();
         assignments.GetByIdAsync(AssignmentId).Returns(Assignment(creator: P(Guid.NewGuid()), parentId: 1));
-        assignments.IsResponsiblePersonOrDeputyOfPrimaryAssignment(caller, AssignmentId).Returns(true);
+        assignments.IsRootSolverOrFunctionHolderAsync(caller, AssignmentId).Returns(true);
 
         (await sut.AuthorizeAssignmentEdit(AssignmentId, Department, caller)).ShouldBeTrue();
     }
@@ -192,7 +272,7 @@ public sealed class AssignmentPolicyPrincipalTests
         if (guid is { } g)
             claims.Add(new Claim(ClaimTypes.NameIdentifier, g.ToString()));
         if (department is { } u)
-            claims.Add(new Claim(RelayClaimTypes.Department, u.ToString()));
+            claims.Add(new Claim(Relay.Core.Extensions.RelayClaimTypes.Department, u.ToString()));
         if (superAdmin)
             claims.Add(new Claim(ClaimTypes.Role, "SuperAdministrator"));
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));

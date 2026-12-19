@@ -1,6 +1,7 @@
 namespace Relay.Core.Features.Assignments;
 
-public static class TaskCreationPolicyOptions
+public sealed class TaskCreationPolicyOptions
 {
-    public const int AllowBackdatedTaskDays = 0;
+    // Not configurable on purpose; change it here.
+    public static int AllowBackdatedTaskDays => 0;
 }

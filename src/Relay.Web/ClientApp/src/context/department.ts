@@ -6,6 +6,8 @@ export interface DepartmentContextValue {
   setDepartment: (department: DepartmentResponse) => void;
   canChange: boolean;
   allDepartments: DepartmentResponse[];
+  /** Signed in, in no department and administering none: limited to what they are involved in. */
+  noDepartment?: boolean;
 }
 
 export const DepartmentContext = createContext<DepartmentContextValue>({
@@ -13,12 +15,13 @@ export const DepartmentContext = createContext<DepartmentContextValue>({
   setDepartment: () => {},
   canChange: false,
   allDepartments: [],
+  noDepartment: false,
 });
 
 
 export function useChosenDepartment() {
-  const { department } = useContext(DepartmentContext);
-  return { data: department, isPending: department === undefined };
+  const { department, noDepartment } = useContext(DepartmentContext);
+  return { data: department, isPending: department === undefined && !noDepartment };
 }
 
 export function useDepartmentContext() {

@@ -1,80 +1,81 @@
-import { useRef, useState } from 'react';
-import { Link } from 'react-router';
-import AccountBoxIcon from '@mui/icons-material/AccountBox';
-import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
-import AssignmentIcon from '@mui/icons-material/Assignment';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
 import CloseIcon from '@mui/icons-material/Close';
-import DarkModeIcon from '@mui/icons-material/DarkMode';
-import EmailIcon from '@mui/icons-material/Email';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import LightModeIcon from '@mui/icons-material/LightMode';
-import PushPinIcon from '@mui/icons-material/PushPin';
-import SupervisedUserCircleIcon from '@mui/icons-material/SupervisedUserCircle';
-import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Card,
-  CardActionArea,
-  CardContent,
-  Chip,
-  Grid,
-  IconButton,
-  List,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
-  Paper,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Tooltip,
-  Typography,
-} from '@mui/material';
+import MoreHorizRoundedIcon from '@mui/icons-material/MoreHorizRounded';
+import { Box, Button, ButtonBase, Divider, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUser } from '../auth/useUser';
 import { assignmentsApi } from '../api/clients/assignments';
 import { peopleApi } from '../api/clients/lookups';
+import { mentionPreferencesApi } from '../api/clients/mentionSettings';
+import { profileApi } from '../api/clients/profile';
 import { DeputyDialog } from '../components/DeputyDialog';
 import { EmptyState } from '../components/EmptyState';
 import { NotificationDashboard } from '../components/NotificationDashboard';
 import { QueryStateGate } from '../components/QueryStateGate';
-import { useChosenDepartment } from '../context/department';
-import { useColorMode } from '../context/colorMode';
-import { useIsDepartmentAdmin } from '../hooks/useIsDepartmentAdmin';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { useMyPhotoVersion } from '../hooks/useProfilePhoto';
-import { profileApi } from '../api/clients/profile';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { SettingsGroup, SwitchRow } from '../components/SettingsGroup';
+import { Surface } from '../components/Surface';
 import { UserAvatar } from '../components/UserAvatar';
-import { countsFor, participationCards } from '../lib/participation';
+import { useColorMode, type ColorPreference } from '../context/colorMode';
+import { useToast } from '../context/toast';
+import { useChosenDepartment } from '../context/department';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useIsDepartmentAdmin } from '../hooks/useIsDepartmentAdmin';
+import { useMyPhotoVersion } from '../hooks/useProfilePhoto';
+import { usePins } from './assignments/useListPage';
 
+/** A secondary action: the quiet pill used across the app. One contained button per page at most. */
+const quiet = { bgcolor: 'action.hover', color: 'text.primary', px: 1.75, '&:hover': { bgcolor: 'action.selected' } } as const;
 
 function findEmailClaim(claims: { type: string; value: string }[]): string | null {
-  const claim = claims.find((c) => /mail|upn/i.test(c.type));
-  return claim?.value ?? null;
+  return claims.find((c) => /mail|upn/i.test(c.type))?.value ?? null;
 }
 
+function Fact({ label, children, action }: { label: string; children: ReactNode; action?: ReactNode }) {
+  return (
+    <Stack direction="row" alignItems="center" spacing={2}>
+      <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+        <Typography variant="caption" color="text.secondary" component="dt">
+          {label}
+        </Typography>
+        <Typography variant="body2" component="dd" sx={{ m: 0, overflowWrap: 'anywhere' }}>
+          {children}
+        </Typography>
+      </Box>
+      {action}
+    </Stack>
+  );
+}
 
+const appearance: { value: ColorPreference; label: string }[] = [
+  { value: 'system', label: 'Automatic' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+/**
+ * Me: who I am here, who stands in for me, how the app looks, what I pinned, what I was told.
+ * Counts by role live on the dashboard and on Personal view, not here.
+ */
 export function ProfilePage() {
   const { data: user } = useUser();
   const { data: department } = useChosenDepartment();
   const isDepartmentAdmin = useIsDepartmentAdmin();
-  const { mode, toggle: toggleColorMode } = useColorMode();
+  const { preference, setPreference } = useColorMode();
   const queryClient = useQueryClient();
-  useDocumentTitle('Můj profil');
+  const toast = useToast();
+  const location = useLocation();
+  useDocumentTitle('My profile');
 
   const [deputyOpen, setDeputyOpen] = useState(false);
-
-  const myPhotoVersion = useMyPhotoVersion();
   const photoInputRef = useRef<HTMLInputElement>(null);
-  const [photoError, setPhotoError] = useState<string | null>(null);
+  const myPhotoVersion = useMyPhotoVersion();
+
+  // "Show all" in the notifications menu links to #notifications; the feed sits low on a phone.
+  useEffect(() => {
+    if (location.hash === '#notifications') document.getElementById('notifications')?.scrollIntoView();
+  }, [location.hash]);
 
   const invalidatePhoto = () => {
     queryClient.invalidateQueries({ queryKey: ['profile', 'photo-versions'] });
@@ -84,296 +85,234 @@ export function ProfilePage() {
   const uploadPhoto = useMutation({
     mutationFn: (file: File) => profileApi.uploadPhoto(file),
     onSuccess: () => {
-      setPhotoError(null);
       invalidatePhoto();
+      toast('Photo saved.');
     },
-    onError: (e) => setPhotoError(e instanceof Error ? e.message : 'Nahrání fotky se nezdařilo.'),
+    onError: (e) => toast.error(e instanceof Error && e.message ? e.message : "Couldn't upload the photo."),
   });
 
   const deletePhoto = useMutation({
     mutationFn: () => profileApi.deletePhoto(),
     onSuccess: () => {
-      setPhotoError(null);
       invalidatePhoto();
+      toast('Photo removed.');
     },
+    onError: () => toast.error("Couldn't remove the photo."),
   });
 
-  const onPhotoPicked = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = ''; 
-    if (file) uploadPhoto.mutate(file);
-  };
-
-  const counts = useQuery({
-    queryKey: ['assignments', 'personal-counts'],
-    queryFn: assignmentsApi.personalCounts,
-    enabled: !!user,
-  });
-
+  const pins = usePins();
   const pinned = useQuery({
     queryKey: ['assignments', 'pinned'],
     queryFn: assignmentsApi.pinned,
     enabled: !!user,
+    staleTime: 2 * 60_000,
   });
 
-  const deputyQuery = useQuery({
+  const deputy = useQuery({
     queryKey: ['people', 'deputy', user?.id],
     queryFn: () => peopleApi.getDeputy(user!.id!),
     enabled: !!user?.id,
   });
 
-  const unpinMutation = useMutation({
-    mutationFn: (assignmentId: number) => assignmentsApi.unpin(assignmentId, user!.id!),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['assignments', 'pinned'] }),
-  });
-
   if (!user) return null;
 
-  const statusLabel = user.isSuperAdmin
-    ? 'Administrátor aplikace'
-    : isDepartmentAdmin.data
-      ? 'Správce útvaru'
-      : 'Uživatel';
-
-  const isNonProd = user.environment && user.environment !== 'Production';
+  const role = user.isSuperAdmin ? 'App admin' : isDepartmentAdmin.data ? 'Department admin' : 'User';
   const email = findEmailClaim(user.claims);
 
   return (
-    <>
-      {}
-      <Paper
-        variant="outlined"
+    <Box sx={{ maxWidth: 1240, mx: 'auto' }}>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        alignItems={{ xs: 'flex-start', sm: 'center' }}
+        spacing={{ xs: 2, sm: 2.5 }}
+        sx={{ mb: 3.5, px: 0.25 }}
+      >
+        <UserAvatar guid={user.id} name={user.name} version={myPhotoVersion} size={72} />
+        <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+          <Typography variant="h2" component="h1" sx={{ overflowWrap: 'anywhere' }}>
+            {user.name}
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            {department ? `${role} · ${department.abbreviation || department.departmentName}` : role}
+          </Typography>
+        </Box>
+        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+          <Button sx={quiet} onClick={() => photoInputRef.current?.click()} disabled={uploadPhoto.isPending}>
+            {uploadPhoto.isPending ? 'Uploading…' : myPhotoVersion ? 'Change photo' : 'Upload photo'}
+          </Button>
+          {myPhotoVersion ? (
+            <Button color="error" onClick={() => deletePhoto.mutate()} disabled={deletePhoto.isPending}>
+              Remove photo
+            </Button>
+          ) : null}
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) uploadPhoto.mutate(file);
+            }}
+          />
+        </Stack>
+      </Stack>
+
+      <Box
         sx={{
-          p: 3,
-          mb: 3,
-          background: (t) =>
-            t.palette.mode === 'dark'
-              ? 'linear-gradient(135deg, rgba(144,202,249,0.08), transparent)'
-              : 'linear-gradient(135deg, rgba(25,118,210,0.06), transparent)',
+          display: 'grid',
+          gap: 2.5,
+          alignItems: 'start',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 5fr) minmax(0, 7fr)' },
         }}
       >
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={3}
-          alignItems={{ xs: 'flex-start', sm: 'center' }}
-          sx={{ position: 'relative' }}
-        >
-          <Tooltip title={mode === 'dark' ? 'Přepnout na světlý režim' : 'Přepnout na tmavý režim'}>
-            <IconButton
-              onClick={toggleColorMode}
-              sx={{ position: 'absolute', top: 0, right: 0 }}
-            >
-              {mode === 'dark' ? <LightModeIcon /> : <DarkModeIcon />}
-            </IconButton>
-          </Tooltip>
-          <Box sx={{ position: 'relative' }}>
-            <UserAvatar
-              guid={user.id}
-              name={user.name}
-              version={myPhotoVersion}
-              size={72}
-              sx={{ fontSize: '1.75rem' }}
-            />
-            <Tooltip title={myPhotoVersion ? 'Změnit fotku' : 'Nahrát fotku'}>
-              <IconButton
-                size="small"
-                onClick={() => photoInputRef.current?.click()}
-                disabled={uploadPhoto.isPending}
-                sx={{
-                  position: 'absolute',
-                  right: -6,
-                  bottom: -6,
-                  bgcolor: 'background.paper',
-                  boxShadow: 1,
-                  '&:hover': { bgcolor: 'background.paper' },
-                }}
-              >
-                {uploadPhoto.isPending ? <CircularProgress size={16} /> : <PhotoCameraIcon fontSize="small" />}
-              </IconButton>
-            </Tooltip>
-            <input
-              ref={photoInputRef}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={onPhotoPicked}
-            />
-          </Box>
-          <Stack spacing={0.5} sx={{ flexGrow: 1 }}>
-            <Typography variant="h5" fontWeight={700}>
-              {user.name}
-            </Typography>
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-              <Chip label={statusLabel} size="small" color="primary" variant="outlined" />
-              {isNonProd && (
-                <Chip label={user.environment} size="small" color="warning" sx={{ fontWeight: 700 }} />
-              )}
-            </Stack>
-            {myPhotoVersion ? (
-              <Button
-                size="small"
-                color="error"
-                onClick={() => deletePhoto.mutate()}
-                disabled={deletePhoto.isPending}
-                sx={{ alignSelf: 'flex-start' }}
-              >
-                Odebrat fotku
-              </Button>
-            ) : null}
-            {photoError && (
-              <Alert severity="error" sx={{ mt: 1 }}>
-                {photoError}
-              </Alert>
-            )}
-          </Stack>
-        </Stack>
-      </Paper>
-
-      {}
-      <Grid container spacing={3}>
-        <Grid size={{ xs: 12, md: 8 }}>
-          <Paper variant="outlined" sx={{ p: 2.5 }}>
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
-              <AssignmentIcon color="action" fontSize="small" />
-              <Typography variant="h6">Osobní přehled</Typography>
-            </Stack>
-            <QueryStateGate isPending={counts.isPending} error={counts.error}>
-              <Grid container spacing={2}>
-                {counts.data &&
-                  participationCards.map((card) => {
-                    const c = countsFor(counts.data, card.participation);
-                    return (
-                      <Grid key={card.title} size={{ xs: 6, md: 2.4 }}>
-                        <Card variant="outlined" sx={{ height: '100%' }}>
-                          <CardActionArea
-                            component={Link}
-                            to="/personal"
-                            state={{ participation: card.participation }}
-                            sx={{ height: '100%' }}
-                          >
-                            <CardContent>
-                              <Typography variant="subtitle2" color="text.secondary" noWrap>
-                                {card.title}
-                              </Typography>
-                              <Typography variant="h4">{c.total}</Typography>
-                              {c.overdue > 0 && (
-                                <Typography variant="caption" sx={{ color: 'error.main' }}>
-                                  Po termínu {c.overdue}
-                                </Typography>
-                              )}
-                            </CardContent>
-                          </CardActionArea>
-                        </Card>
-                      </Grid>
-                    );
-                  })}
-              </Grid>
-            </QueryStateGate>
-          </Paper>
-        </Grid>
-
-        {}
-        <Grid size={{ xs: 12, md: 4 }}>
-          <Paper variant="outlined" sx={{ p: 2.5, height: '100%' }}>
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
-              <AccountBoxIcon color="action" fontSize="small" />
-              <Typography variant="h6">Základní informace</Typography>
-            </Stack>
-            <Stack spacing={1.5}>
-              {email && (
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <EmailIcon fontSize="small" color="action" />
-                  <Typography variant="body2">{email}</Typography>
-                </Stack>
-              )}
+        <Stack spacing={2.5} sx={{ minWidth: 0 }}>
+          <Surface title="Details">
+            <Stack component="dl" spacing={1.5} sx={{ m: 0 }}>
+              {email && <Fact label="E-mail">{email}</Fact>}
               {department && (
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <AccountBoxIcon fontSize="small" color="action" />
-                  <Typography variant="body2">Útvar: {department.departmentName}</Typography>
-                </Stack>
+                <Fact
+                  label="Department"
+                  action={
+                    // Its admins and position holders, read only.
+                    <Button size="small" sx={quiet} component={Link} to="/profile/department">
+                      Info
+                    </Button>
+                  }
+                >
+                  {department.departmentName}
+                </Fact>
               )}
-              <Stack direction="row" spacing={1} alignItems="center">
-                <SupervisedUserCircleIcon fontSize="small" color="action" />
-                <Typography variant="body2">
-                  Zástupce: {deputyQuery.data ? deputyQuery.data.displayName : 'Nenastaven'}
-                </Typography>
-              </Stack>
+              {user.id && (
+                <Fact
+                  label="My work"
+                  action={
+                    <Button size="small" sx={quiet} component={Link} to={`/people/${user.id}`}>
+                      Open
+                    </Button>
+                  }
+                >
+                  Workload, progress and all my tasks
+                </Fact>
+              )}
+              <Fact
+                label="Deputy"
+                action={
+                  user.id && (
+                    <Button size="small" sx={quiet} onClick={() => setDeputyOpen(true)}>
+                      {deputy.data ? 'Change' : 'Set'}
+                    </Button>
+                  )
+                }
+              >
+                {deputy.isPending ? '…' : deputy.data?.displayName ?? 'Not set'}
+              </Fact>
             </Stack>
-          </Paper>
-        </Grid>
+          </Surface>
 
-        {}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Paper variant="outlined" sx={{ p: 2.5, height: '100%' }}>
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
-              <PushPinIcon color="action" fontSize="small" />
-              <Typography variant="h6">Připnuté úkoly</Typography>
-            </Stack>
+          <Surface title="Appearance" subtitle="Follows your system setting automatically.">
+            <SegmentedControl
+              wrap
+              label="Appearance"
+              value={preference}
+              onChange={setPreference}
+              segments={appearance}
+            />
+          </Surface>
+
+          <MentionNoticesSurface />
+
+          <Surface title="Pinned tasks" flush>
             <QueryStateGate isPending={pinned.isPending} error={pinned.error}>
-              {pinned.data?.length === 0 ? (
-                <EmptyState message="Nemáte žádné připnuté úkoly." />
+              {!pinned.data?.length ? (
+                <Box sx={{ px: 2.5, pb: 1.5 }}>
+                  <EmptyState
+                    compact
+                    message={
+                      // The icon is the detail's "More actions" button; the words say it without it.
+                      <>
+                        Pin a task on its detail page: in the More actions{' '}
+                        <MoreHorizRoundedIcon aria-hidden fontSize="inherit" sx={{ verticalAlign: '-0.125em' }} /> menu, choose
+                        Pin.
+                      </>
+                    }
+                  />
+                </Box>
               ) : (
-                <List dense disablePadding>
-                  {pinned.data?.map((a) => (
-                    <ListItemButton key={a.id} component={Link} to={`/assignments/${a.id}`} sx={{ borderRadius: 1 }}>
-                      <ListItemIcon sx={{ minWidth: 36 }}>
-                        <AssignmentIcon fontSize="small" color="disabled" />
-                      </ListItemIcon>
-                      <ListItemText primary={a.name} primaryTypographyProps={{ noWrap: true }} />
-                      <Tooltip title="Odepnout">
-                        <IconButton
-                          size="small"
-                          edge="end"
-                          disabled={unpinMutation.isPending}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            unpinMutation.mutate(a.id);
+                <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, pb: 1 }}>
+                  {pinned.data.map((a, i) => (
+                    <Box component="li" key={a.id}>
+                      {i > 0 && <Divider sx={{ ml: 2.5 }} />}
+                      <Stack direction="row" alignItems="center">
+                        <ButtonBase
+                          component={Link}
+                          to={`/assignments/${a.id}`}
+                          sx={{
+                            flexGrow: 1,
+                            minWidth: 0,
+                            justifyContent: 'flex-start',
+                            textAlign: 'left',
+                            px: 2.5,
+                            py: 1.25,
+                            borderRadius: 0,
+                            '&:hover': { bgcolor: 'action.hover' },
                           }}
                         >
-                          <CloseIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    </ListItemButton>
+                          <Typography variant="body2" sx={{ overflowWrap: 'break-word', minWidth: 0 }}>
+                            {a.name}
+                          </Typography>
+                        </ButtonBase>
+                        <Tooltip title="Unpin">
+                          <IconButton size="small" aria-label={`Unpin ${a.name}`} onClick={() => pins.toggle(a.id)} sx={{ mr: 1.5 }}>
+                            <CloseIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </Stack>
+                    </Box>
                   ))}
-                </List>
+                </Box>
               )}
             </QueryStateGate>
-          </Paper>
-        </Grid>
+          </Surface>
+        </Stack>
 
-        {}
-        <Grid size={{ xs: 12, md: 6 }}>
+        <Box id="notifications" sx={{ minWidth: 0, scrollMarginTop: 80 }}>
           <NotificationDashboard />
-        </Grid>
-      </Grid>
-
-      {}
-      <Accordion sx={{ mt: 3 }}>
-        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-          <Typography variant="subtitle2">Podrobnosti relace</Typography>
-        </AccordionSummary>
-        <AccordionDetails>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Claim</TableCell>
-                <TableCell>Hodnota</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {user.claims.map((claim, index) => (
-                <TableRow key={`${claim.type}-${index}`}>
-                  <TableCell sx={{ wordBreak: 'break-all' }}>{claim.type}</TableCell>
-                  <TableCell sx={{ wordBreak: 'break-all' }}>{claim.value}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </AccordionDetails>
-      </Accordion>
+        </Box>
+      </Box>
 
       {user.id && <DeputyDialog userGuid={user.id} open={deputyOpen} onClose={() => setDeputyOpen(false)} />}
-    </>
+    </Box>
+  );
+}
+
+/**
+ * "Mention notifications": the person's own switch, shown only while the
+ * super-admin keeps mentions on for the whole app.
+ */
+function MentionNoticesSurface() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const prefs = useQuery({ queryKey: ['profile', 'notifications'], queryFn: mentionPreferencesApi.get });
+  const set = useMutation({
+    mutationFn: mentionPreferencesApi.set,
+    onSuccess: (data) => queryClient.setQueryData(['profile', 'notifications'], data),
+    onError: () => toast.error("Couldn't save the setting."),
+  });
+
+  if (!prefs.data?.available) return null;
+  return (
+    <Surface title="Notifications">
+      <SettingsGroup>
+        <SwitchRow
+          label="Mention notifications"
+          description="When someone mentions you in a comment or a task description."
+          checked={set.isPending && set.variables !== undefined ? set.variables : prefs.data.mentionNotices}
+          disabled={set.isPending}
+          onChange={(on) => set.mutate(on)}
+        />
+      </SettingsGroup>
+    </Surface>
   );
 }

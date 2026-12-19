@@ -42,6 +42,30 @@ public class LocalFileStorageService(IOptions<FileStorageOptions> options, ILogg
         return await File.ReadAllBytesAsync(fullPath, cancellationToken);
     }
 
+    public Task<Stream> OpenReadAsync(string storageIdentifier, CancellationToken cancellationToken = default)
+    {
+        var fullPath = ResolveWithinRoot(storageIdentifier);
+
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException($"Local storage has no file '{storageIdentifier}'.");
+
+        // Replace is a rename over the file, so a reader never sees half of a write; Delete sharing lets it happen.
+        Stream stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        return Task.FromResult(stream);
+    }
+
+    public Task<(long Length, DateTime LastWriteUtc)> GetInfoAsync(string storageIdentifier, CancellationToken cancellationToken = default)
+    {
+        var fullPath = ResolveWithinRoot(storageIdentifier);
+        var info = new FileInfo(fullPath);
+
+        if (!info.Exists)
+            throw new FileNotFoundException($"Local storage has no file '{storageIdentifier}'.");
+
+        return Task.FromResult((info.Length, info.LastWriteTimeUtc));
+    }
+
     public async Task ReplaceFileAsync(string storageIdentifier, Stream content, CancellationToken cancellationToken = default)
     {
         var fullPath = ResolveWithinRoot(storageIdentifier);
@@ -75,6 +99,8 @@ public class LocalFileStorageService(IOptions<FileStorageOptions> options, ILogg
             .EnumerateFiles(_root, "*", SearchOption.AllDirectories)
             .Where(path => !path.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
             .Select(path => Path.GetRelativePath(_root, path).Replace(Path.DirectorySeparatorChar, '/'))
+            // The manual shares the volume but is no attachment (Admin → Manual).
+            .Where(id => !string.Equals(id, Manual.ManualStore.FileName, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         return Task.FromResult<IReadOnlyList<string>>(identifiers);

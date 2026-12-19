@@ -1,12 +1,13 @@
-using Relay.Core.Common.Messaging;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Shouldly;
 using Relay.Core;
 using Relay.Core.Common.Behaviors;
+using Relay.Core.Common.Messaging;
 using Relay.Core.Common.Security;
 using Relay.Core.Contracts.Persistence;
+using Relay.Core.Contracts.Persistence.Repositories;
 using Relay.Core.Features.Assignments.Commands.CopyToNextYear;
 using Relay.Core.Features.Assignments.Commands.CreateAssignment;
 using Relay.Core.Features.Assignments.Commands.DeleteAssignment;
@@ -26,6 +27,7 @@ public sealed class AuthorizerRegistrationTests
 
         services.AddScoped(_ => Substitute.For<ICurrentUserPrincipal>());
         services.AddScoped(_ => Substitute.For<IUnitOfWork>());
+        services.AddScoped(_ => Substitute.For<ITeamRepository>());
 
         return services.BuildServiceProvider();
     }
@@ -105,10 +107,10 @@ public sealed class AuthorizerRegistrationTests
         using var scope = provider.CreateScope();
 
         var behaviors = scope.ServiceProvider
-            .GetServices<Relay.Core.Common.Messaging.IPipelineBehavior<DeleteAssignmentCommand, Nothing>>()
+            .GetServices<Relay.Core.Common.Messaging.IPipelineBehavior<DeleteAssignmentCommand, Relay.Core.Common.Messaging.Nothing>>()
             .ToList();
 
-        behaviors.ShouldContain(b => b is AuthorizationBehavior<DeleteAssignmentCommand, Nothing>);
+        behaviors.ShouldContain(b => b is AuthorizationBehavior<DeleteAssignmentCommand, Relay.Core.Common.Messaging.Nothing>);
     }
 
     public record VoidGuardedCommand : Relay.Core.Common.Messaging.IRequest;
@@ -124,8 +126,9 @@ public sealed class AuthorizerRegistrationTests
             => Task.FromResult(AuthorizationResult.Fail("denied"));
     }
 
-    // Driven through the real mediator rather than asserting registration: a void command goes
-    // through an adapter, and the behaviours must still wrap it.
+    // Driven through a real mediator rather than asserting registration: MediatR does not treat
+    // a bare IRequest as IRequest<Nothing>, so a behaviour constrained to IRequest<TResponse> can be
+    // registered and still never run for a void command.
     [Fact]
     public async Task VoidCommand_AuthorizerActuallyRuns_ThroughRealMediator()
     {
