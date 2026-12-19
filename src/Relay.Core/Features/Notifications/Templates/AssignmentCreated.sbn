@@ -1,0 +1,93 @@
+<p>
+    {{ if parent_id == null }}
+        <h3>
+            A new top-level assignment was created for {{ department_text }}: <a href="{{ assignment_uri }}">{{ assignment_code }}</a>
+        </h3>
+    {{ else }}
+        <h3>
+            A new assignment was created for {{ department_text }}: <a href="{{ assignment_uri }}">{{ assignment_code }}</a>
+        </h3>
+    {{ end }}
+</p>
+
+<p>
+    <h3>
+        <b>Assignment: </b>
+        <a href="{{ assignment_uri }}">{{ assignment_name }}</a>
+    </h3>
+</p>
+
+<p>
+    <h3>
+        <b>Author: </b>
+        {{ author_name }}
+    </h3>
+</p>
+
+{{ if parent_id == null }}
+    <p>
+        <h4>
+            Owner
+        </h4>
+        <ul>
+            <li>
+                {{ manager_owner_string }}
+            </li>
+        </ul>
+    </p>
+{{ end }}
+
+<p>
+    {{ if parent_id == null }}
+        <h4>
+            Responsible person
+        </h4>
+    {{ else }}
+        <h4>
+            Solvers
+        </h4>
+    {{ end }}
+    <ul>
+        {{ for solver in solver_names }}
+            <li>
+                {{ solver }}
+            </li>
+        {{ end }}
+    </ul>
+</p>
+
+<p>
+    <h4>
+        Coworkers
+    </h4>
+    <ul>
+        {{ for coworker in coworker_names }}
+            <li>
+                {{ coworker }}
+            </li>
+        {{ end }}
+    </ul>
+</p>
+
+<p>
+    <h4>
+        Informed
+    </h4>
+    <ul>
+        {{ for informed in informed_names }}
+            <li>
+                {{ informed }}
+            </li>
+        {{ end }}
+    </ul>
+</p>
+
+<div style="padding: 10px; border: 1px solid;">
+    <h4><b>Description</b></h4>
+    <ul>
+        <li>
+            {{ description }}
+        </li>
+    </ul>
+</div>
+

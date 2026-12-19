@@ -1,0 +1,31 @@
+{{ if relationship_type == "responsible" }}
+    <p>
+        <h3>You are no longer the responsible person of <a href="{{ assignment_uri }}">{{ assignment_code }}</a></h3>
+    </p>
+{{ else if relationship_type == "solver" }}
+    <p>
+        <h3>You were removed as a solver from <a href="{{ assignment_uri }}">{{ assignment_code }}</a></h3>
+    </p>
+{{ else if relationship_type == "coworker" }}
+    <p>
+        <h3>You were removed as a coworker from <a href="{{ assignment_uri }}">{{ assignment_code }}</a></h3>
+    </p>
+{{ else if relationship_type == "informed" }}
+    <p>
+        <h3>You were removed from the informed people of <a href="{{ assignment_uri }}">{{ assignment_code }}</a></h3>
+    </p>
+{{ end }}
+<p>
+    <h4>Assignment: <a href="{{ assignment_uri }}">{{ assignment_name }}</a></h4>
+</p>
+<p>
+    <h4>Changed by: <b>{{ author_name }}</b></h4>
+</p>
+<div style="padding: 10px; border: 1px solid;">
+    <h4><b>Note</b></h4>
+    <ul>
+        <li>
+            {{ note }}
+        </li>
+    </ul>
+</div>

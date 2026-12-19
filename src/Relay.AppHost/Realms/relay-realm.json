@@ -1,0 +1,471 @@
+{
+  "realm": "relay",
+  "enabled": true,
+  "displayName": "Relay (local)",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      {
+        "name": "SuperAdministrator",
+        "description": "Relay administrator"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "relay-web",
+      "name": "Relay web (BFF)",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "relay-dev-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "https://localhost:7205/signin-oidc"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://localhost:7205/signout-callback-oidc##https://localhost:7205/",
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "relay-roles",
+        "relay-api"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ]
+    }
+  ],
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "sub claim",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "profile",
+      "description": "name and username",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "full name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-full-name-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    },
+    {
+      "name": "email",
+      "description": "email",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "user.attribute": "email",
+            "claim.name": "email",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    },
+    {
+      "name": "relay-roles",
+      "description": "realm roles as a flat role claim",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "claim.name": "role",
+            "multivalued": "true",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    },
+    {
+      "name": "relay-api",
+      "description": "audience for the Relay API",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "relay-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "relay-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline_access",
+      "description": "refresh tokens",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "11111111-1111-1111-1111-111111111111",
+      "username": "admin",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "Admin",
+      "email": "admin@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "SuperAdministrator",
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "22222222-2222-2222-2222-222222222222",
+      "username": "member",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "Member",
+      "email": "member@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "33333333-3333-3333-3333-333333333333",
+      "username": "solver",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "Solver",
+      "email": "solver@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "44444444-4444-4444-4444-444444444444",
+      "username": "coworker",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "Coworker",
+      "email": "coworker@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "55555555-5555-5555-5555-555555555555",
+      "username": "manager",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "Manager",
+      "email": "manager@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "66666666-6666-6666-6666-666666666666",
+      "username": "user01",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "User 01",
+      "email": "user01@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "77777777-7777-7777-7777-777777777777",
+      "username": "user02",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "User 02",
+      "email": "user02@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "88888888-8888-8888-8888-888888888888",
+      "username": "user03",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "User 03",
+      "email": "user03@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "99999999-9999-9999-9999-999999999999",
+      "username": "user04",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "User 04",
+      "email": "user04@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "username": "user05",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "User 05",
+      "email": "user05@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+      "username": "user06",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "User 06",
+      "email": "user06@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+      "username": "user07",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "User 07",
+      "email": "user07@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "dddddddd-dddd-dddd-dddd-dddddddddddd",
+      "username": "user08",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "User 08",
+      "email": "user08@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+      "username": "user09",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "User 09",
+      "email": "user09@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    },
+    {
+      "id": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+      "username": "user10",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "User 10",
+      "email": "user10@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Relay123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-relay"
+      ]
+    }
+  ]
+}

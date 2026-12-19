@@ -1,0 +1,51 @@
+<p>
+    <h3><b>{{ author_name }}</b> changed <a href="{{ assignment_uri }}">{{ assignment_code }}</a></h3>
+</p>
+<p>
+    <h3>Assignment: <a href="{{ assignment_uri }}">{{ assignment_name }}</a></h3>
+</p>
+<div style="padding: 10px; border: 1px solid;">
+    <h4><b>Change note</b></h4>
+    <ul>
+        <li>
+            {{ note }}
+        </li>
+    </ul>
+</div>
+<p>
+    <h4>Changes:</h4>
+</p>
+<div style="margin-left:30px;">
+    <table border="1" style="display:table;">
+        <thead>
+            <tr>
+                <th style="padding: 10px;">
+                    Field
+                </th>
+                <th style="padding: 10px;">
+                    Previous value
+                </th>
+                <th style="padding: 10px;">
+                    New value
+                </th>
+            </tr>
+        </thead>
+        <tbody>
+            {{ for change in property_changes }}
+                {{ if change }}
+                <tr>
+                    <td style="padding: 10px;">
+                        {{ change.property_name }}
+                    </td>
+                    <td style="padding: 10px;">
+                        {{ change.from }}
+                    </td>
+                    <td style="padding: 10px;">
+                        {{ change.to }}
+                    </td>
+                </tr>
+                {{ end }}
+            {{ end }}
+        </tbody>
+    </table>
+</div>

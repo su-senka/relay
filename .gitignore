@@ -1,0 +1,114 @@
+## .NET build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+artifacts/
+publish/
+*.dll
+*.exe
+*.pdb
+*.cache
+*.tlog
+
+## Test output
+[Tt]est[Rr]esults/
+*.trx
+*.coverage
+*.coverspec
+coverage*.json
+coverage*.xmlx
+coverage*.info
+*.opencover.xml
+TestResults/
+
+## NuGet
+*.nupkg
+*.snupkg
+packages/
+!packages/build/
+.nuget/
+project.lock.json
+project.fragment.lock.json
+
+## Node / Vite (src/Relay.Web/ClientApp)
+node_modules/
+dist/
+.vite/
+coverage/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.local
+
+## Secrets and environment — never commit
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.filled.json
+appsettings.*.local.json
+secrets.json
+
+## Certificates and keys
+*.pfx
+*.p12
+*.key
+*.crt
+*.cer
+*.pem
+!**/ca-bundle.pem.example
+
+## Database / migration payloads (bulky, generated)
+*.bak
+*.mdf
+*.ldf
+*.zip
+*.tar
+*.tar.gz
+
+## JetBrains Rider / IntelliJ
+.idea/
+*.iml
+*.iws
+*.ipr
+
+## Visual Studio / VS Code
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+launchSettings.local.json
+
+## Rider/VS local build helpers
+*.DotSettings.user
+msbuild.log
+msbuild.err
+msbuild.wrn
+
+## OS cruft
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+## Logs
+*.log
+logs/
+
+## Deployment material — built and moved to the server by hand, not versioned here
+final/

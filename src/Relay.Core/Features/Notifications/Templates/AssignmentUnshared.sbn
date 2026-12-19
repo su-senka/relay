@@ -1,0 +1,10 @@
+<p>
+    <h3><a href="{{ assignment_uri }}">{{ assignment_code }}</a> is no longer shared with your department</h3>
+</p>
+<p>
+    <h3>Assignment: <a href="{{ assignment_uri }}">{{ assignment_name }}</a></h3>
+</p>
+<p>
+    The assignment is no longer shared with <b>{{ department_name }}</b>. Members of that department no longer have access
+    (pokud nejsou zapojeni jinak).
+</p>

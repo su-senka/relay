@@ -1,0 +1,13 @@
+<p>
+    <h3><a href="{{ assignment_uri }}">{{ assignment_code }}</a> was shared with your department</h3>
+</p>
+<p>
+    <h3>Assignment: <a href="{{ assignment_uri }}">{{ assignment_name }}</a></h3>
+</p>
+<p>
+    The assignment was shared with <b>{{ department_name }}</b>, which now co-owns it. Members of that department
+    now have access to it.
+</p>
+<p>
+    <a href="{{ assignment_uri }}">Open the assignment</a>
+</p>

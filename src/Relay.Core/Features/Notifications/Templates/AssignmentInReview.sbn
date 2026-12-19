@@ -1,0 +1,20 @@
+<p>
+    <h3><a href="{{ assignment_uri }}">{{ assignment_code }}</a> was submitted for review</h3>
+</p>
+<p>
+    <h3>Assignment: <a href="{{ assignment_uri }}">{{ assignment_name }}</a></h3>
+</p>
+<p>
+    <b>{{ author_name }}</b> marked the assignment as complete (100 %) and submitted it for review.
+    As the assignment's owner or author, please review it and either approve it (it will be marked
+    complete) or return it for rework.
+</p>
+{{ if note != "" }}
+<div style="padding: 10px; border: 1px solid;">
+    <h4><b>Note</b></h4>
+    <p>{{ note }}</p>
+</div>
+{{ end }}
+<p>
+    <a href="{{ assignment_uri }}">Open the assignment</a>
+</p>

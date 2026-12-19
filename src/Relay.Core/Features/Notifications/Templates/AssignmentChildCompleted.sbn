@@ -1,0 +1,23 @@
+<p>
+    <h3>Changes in <a href="{{ parent.assignment_uri }}">{{ parent.assignment_code }}</a></h3>
+</p>
+<p>
+    <h3>Assignment: <a href="{{ parent.assignment_uri }}">{{ parent.assignment_name }}</a></h3>
+</p>
+<p>
+    <h3>Sub-assignment completed: <a href="{{ assignment_uri }}">{{ assignment_code }}</a></h3>
+</p>
+<p>
+    <h3>Sub-assignment: <a href="{{ assignment_uri }}">{{ assignment_name }}</a></h3>
+</p>
+<p>
+    <h3>Changed by: <b>{{ author_name }}</b></h3>
+</p>
+<div style="padding: 10px; border: 1px solid;">
+    <h4><b>Note</b></h4>
+    <ul>
+        <li>
+            {{ note }}
+        </li>
+    </ul>
+</div>

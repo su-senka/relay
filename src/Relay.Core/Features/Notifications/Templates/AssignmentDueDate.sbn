@@ -1,0 +1,29 @@
+{{
+  if day_before_due == 1
+}}
+  <p>
+    <h3>
+      Today is the deadline of <a href="{{ assignment_uri }}"><b>{{ code }}</b></a>
+    </h3>
+  </p>
+{{
+  else
+}}
+  <p>
+    <h3>
+      The deadline is approaching for <a href="{{ assignment_uri }}"><b>{{ code }}</b></a>
+    </h3>
+  </p>
+  <p>
+    <b>{{ day_before_due }} days left</b>
+  </p>
+{{
+  end
+}}
+
+<p>
+  Assignment <a href="{{ assignment_uri }}"><b>{{ name }}</b></a>
+</p>
+<p>
+  Due on <b>{{ date_of_expected_completion }}</b>
+</p>

@@ -1,0 +1,22 @@
+<p>
+  <h3>
+    A new comment was added to <a href="{{ assignment_uri }}">{{ assignment_code }}</a>.
+  </h3>
+</p>
+
+<p>
+  <h3><b>Assignment: </b><a href="{{ assignment_uri }}">{{ assignment_name }}</a></h3>
+</p>
+
+<p>
+  <h4><b>Author: </b>{{ author_name }}</h4>
+</p>
+
+<p>
+  <h4><b>Datum: </b>{{ date_created }}</h4>
+</p>
+
+<p>
+  <h4><b>Comment:</b></h4>
+  <div>{{ comment_text }}</div>
+</p>
