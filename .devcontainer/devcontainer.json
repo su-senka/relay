@@ -4,7 +4,9 @@
   "features": {
     // The .NET 11 image is Ubuntu resolute, which has no moby packages: use Docker CE instead.
     "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": false },
-    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" },
+    // Lets `gh codespace ssh` in, for looking at a running stack from outside.
+    "ghcr.io/devcontainers/features/sshd:1": {}
   },
 
   // SQL Server, Keycloak and the Vite dev server need about 10 GB together.
