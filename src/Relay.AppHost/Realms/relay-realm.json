@@ -25,13 +25,13 @@
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": false,
       "redirectUris": [
-        "https://localhost:7205/signin-oidc"
+        "${RELAY_WEB_URL}/signin-oidc"
       ],
       "webOrigins": [
         "+"
       ],
       "attributes": {
-        "post.logout.redirect.uris": "https://localhost:7205/signout-callback-oidc##https://localhost:7205/",
+        "post.logout.redirect.uris": "${RELAY_WEB_URL}/signout-callback-oidc##${RELAY_WEB_URL}/",
         "pkce.code.challenge.method": "S256"
       },
       "defaultClientScopes": [

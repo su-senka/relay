@@ -17,6 +17,8 @@ The Aspire dashboard opens alongside the app and shows every service, its logs a
 [`docs/deploy-local.md`](docs/deploy-local.md) covers the stack, the seeded data and troubleshooting.
 
 Needs the .NET 10 SDK, Node.js 22+ and Docker (or Podman).
+To try it without installing anything, open it in a GitHub Codespace. See
+[Codespaces](docs/deploy-local.md#in-a-github-codespace).
 
 ## Layout
 

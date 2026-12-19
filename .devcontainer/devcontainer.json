@@ -1,0 +1,33 @@
+{
+  "name": "Relay",
+  "image": "mcr.microsoft.com/devcontainers/dotnet:2-10.0-noble",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+
+  // SQL Server, Keycloak and the Vite dev server need about 10 GB together.
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "16gb"
+  },
+
+  "postCreateCommand": "dotnet dev-certs https && dotnet restore Relay.sln && npm ci --prefix src/Relay.Web/ClientApp",
+
+  "forwardPorts": [5205, 8080, 17205],
+  "portsAttributes": {
+    "5205": { "label": "Relay", "onAutoForward": "notify" },
+    "8080": { "label": "Keycloak", "onAutoForward": "silent" },
+    "17205": { "label": "Aspire dashboard", "protocol": "https", "onAutoForward": "notify" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "silent" },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csdevkit",
+        "dbaeumer.vscode-eslint"
+      ]
+    }
+  }
+}

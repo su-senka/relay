@@ -25,7 +25,7 @@ The first start pulls the container images and runs `npm install` for the client
 | API | https://localhost:7203/scalar | OpenAPI reference (Development only). |
 | Keycloak | http://localhost:8080 | Admin credentials are in the dashboard, under the `keycloak` resource parameters. |
 | Mailpit | http://localhost:8025 | Catches all outgoing mail. |
-| Collabora | http://localhost:9980 | Online editing of attachments. |
+| Collabora | http://localhost:9980 | Online editing of attachments. Turn it off with `Relay__Collabora=false`. |
 | SQL Server | dynamic port | The connection string is injected as `ConnectionStrings__relaydb`. |
 
 SQL Server and Keycloak run as persistent containers. They survive an AppHost restart, so later starts
@@ -63,6 +63,43 @@ membership is managed in the app (Admin → Departments), not in Keycloak.
 
 On top of that, the seeder generates about 40 people and 180 assignments with comments. The random
 seed is fixed, so the data is the same on every machine.
+
+## In a GitHub Codespace
+
+For trying the app without running it on your own machine. It's free within the monthly Codespaces
+quota of a personal account (120 core-hours, which is about 30 hours on the 4-core machine this
+needs). Check the current numbers under Settings → Billing, and set the Codespaces spending limit to
+$0 so going over quota can never cost anything.
+
+1. On the repo page, choose Code → Codespaces → New codespace. Pick the 4-core / 16 GB machine.
+   The first build runs `.devcontainer/devcontainer.json`: .NET, Node, Docker, a dev certificate,
+   `dotnet restore` and `npm ci`. It takes a few minutes.
+2. In the codespace terminal:
+
+   ```bash
+   dotnet run --project src/Relay.AppHost
+   ```
+
+3. Open the Ports tab and click the address next to Relay (port 5205). Sign in as `admin` or `member`
+   with `Relay123!`.
+
+The Aspire dashboard is the address on port 17205. Its login link is printed in the terminal. Swap
+`localhost:17205` in that link for the forwarded address.
+
+What changes in a codespace:
+
+- The AppHost sees `CODESPACE_NAME` and builds the public addresses from it:
+  `https://<codespace>-5205.app.github.dev` for the app and `-8080` for Keycloak. The realm's
+  redirect URLs, the token issuer and the app's own links all follow from those.
+- The forwarded ports stay private, so only you can open them while you're signed in to GitHub.
+- Collabora is off, because it doesn't fit in 16 GB next to SQL Server. Attachments upload and
+  download normally, only online editing is unavailable. `Relay__Collabora=true` turns it back on,
+  but the editor frame isn't wired to the forwarded addresses yet.
+- The E2E suite targets `localhost`, so it doesn't run against a codespace yet.
+
+Stop the codespace when you're done (Codespaces → Stop, or it stops by itself after 30 idle minutes).
+A stopped codespace keeps its database and only counts against the storage quota. Deleting it frees
+that too, and the next one seeds from scratch.
 
 ## Running parts on their own
 
@@ -109,6 +146,7 @@ proxy and the main pages. Point it at another address with `RELAY_BASE_URL`.
 |---|---|
 | Browser warns about the certificate | Run `dotnet dev-certs https --trust`. |
 | Sign-in loops back to Keycloak | Port 8080 is taken by something else, so the issuer doesn't match. Free the port. |
+| Codespace: Keycloak says "Invalid parameter: redirect_uri" | The realm was imported before the codespace address was known. Remove the `keycloak` container and restart the AppHost. |
 | The name shows as "Unknown user" | The person's GUID is not in `People`. Re-seed, or check that the realm user ids match `DemoDataSeeder`. |
 | Attachments won't open in Collabora | Collabora can't reach the API at `host.docker.internal:5195`. On Linux, add `--add-host=host.docker.internal:host-gateway` to the container. |
 | SQL Server container exits | It needs about 2 GB of memory. Raise the Docker VM limit. |

@@ -36,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `tests/Relay.E2E`: a Playwright suite covering sign-in through Keycloak, the session, the API
   proxy's CSRF and auth rules, and the main pages.
 - Mailpit in the local stack, catching all outgoing mail.
+- A devcontainer, so the whole stack runs in a GitHub Codespace. The AppHost picks up the forwarded
+  addresses, and Collabora can be switched off with `Relay:Collabora`.
 
 ### Removed
 
