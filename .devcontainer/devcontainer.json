@@ -12,7 +12,9 @@
     "memory": "16gb"
   },
 
-  "postCreateCommand": "dotnet dev-certs https && dotnet restore Relay.sln && npm ci --prefix src/Relay.Web/ClientApp",
+  // No npm install here: the AppHost installs the client packages itself, and two installs racing
+  // on node_modules leave it half-populated.
+  "postCreateCommand": "dotnet dev-certs https && dotnet restore Relay.sln",
 
   "forwardPorts": [5205, 8080, 17205],
   "portsAttributes": {

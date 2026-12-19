@@ -73,7 +73,7 @@ $0 so going over quota can never cost anything.
 
 1. On the repo page, choose Code → Codespaces → New codespace. Pick the 4-core / 16 GB machine.
    The first build runs `.devcontainer/devcontainer.json`: .NET, Node, Docker, a dev certificate,
-   `dotnet restore` and `npm ci`. It takes a few minutes.
+   and `dotnet restore`. It takes a few minutes.
 2. In the codespace terminal:
 
    ```bash
@@ -148,6 +148,7 @@ proxy and the main pages. Point it at another address with `RELAY_BASE_URL`.
 | Browser warns about the certificate | Run `dotnet dev-certs https --trust`. |
 | Sign-in loops back to Keycloak | Port 8080 is taken by something else, so the issuer doesn't match. Free the port. |
 | Codespace: sign-in page doesn't load, or the dashboard shows Keycloak on `https://localhost:8080` | The Keycloak container is left over from an older AppHost. Remove it with `docker rm -f $(docker ps -aq --filter name=keycloak)` and start the AppHost again. |
+| Vite overlay: "Failed to resolve import @mui/..." | `node_modules` is half-installed, usually from two installs at once. Stop the AppHost, run `rm -rf src/Relay.Web/ClientApp/node_modules && npm ci --prefix src/Relay.Web/ClientApp`, start again. |
 | Codespace: Keycloak says "Invalid parameter: redirect_uri" | The realm was imported before the codespace address was known. Remove the `keycloak` container and restart the AppHost. |
 | The name shows as "Unknown user" | The person's GUID is not in `People`. Re-seed, or check that the realm user ids match `DemoDataSeeder`. |
 | Attachments won't open in Collabora | Collabora can't reach the API at `host.docker.internal:5195`. On Linux, add `--add-host=host.docker.internal:host-gateway` to the container. |
