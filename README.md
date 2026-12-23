@@ -1,5 +1,7 @@
 # Relay
 
+[![CI](https://github.com/su-senka/relay/actions/workflows/ci.yml/badge.svg)](https://github.com/su-senka/relay/actions/workflows/ci.yml)
+
 Plan, assign and track work across departments. Tasks form a hierarchy: a department-level goal
 breaks down into sub-tasks with a responsible person, solvers, coworkers and informed people. Each
 task carries a deadline, review, sharing with other departments, attachments with online editing,
@@ -103,3 +105,9 @@ cd tests/Relay.E2E && npm test             # needs the AppHost running
 |---|---|
 | [`docs/deploy-local.md`](docs/deploy-local.md) | Local stack, seeded data, tests, troubleshooting. |
 | [`docs/change-log.md`](docs/change-log.md) | Release history. |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Setup, checks before a pull request, conventions. |
+| [`SECURITY.md`](SECURITY.md) | How to report a vulnerability. |
+
+## Licence
+
+[MIT](LICENSE).

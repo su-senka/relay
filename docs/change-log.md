@@ -48,6 +48,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- MIT licence, a contributing guide, a security policy and issue and PR templates.
+- CI on GitHub Actions: build, unit and integration tests, and the client's lint, tests and build.
+  CodeQL for C#, TypeScript and the workflows, and Dependabot for NuGet, npm and Actions.
 - `Relay.ServiceDefaults`: OpenTelemetry (traces, metrics, logs over OTLP), `/health` and `/alive`,
   service discovery and standard HTTP resilience for every service.
 - `tests/Relay.E2E`: a Playwright suite covering sign-in through Keycloak, the session, the API
