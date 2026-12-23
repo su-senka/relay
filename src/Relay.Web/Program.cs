@@ -51,7 +51,10 @@ var staticFiles = new StaticFileOptions
 };
 
 app.UseSerilogRequestLogging();
-app.UseMiddleware<SecurityHeadersMiddleware>(SecurityHeadersMiddleware.ResolveCollaboraOrigin(app.Configuration));
+// Never null: UseMiddleware can't bind a null argument to the constructor, and the app wouldn't start
+// with Collabora off.
+app.UseMiddleware<SecurityHeadersMiddleware>(
+    SecurityHeadersMiddleware.ResolveCollaboraOrigin(app.Configuration) ?? string.Empty, app.Environment.IsDevelopment());
 app.UseDefaultFiles();
 app.UseStaticFiles(staticFiles);
 app.UseMiddleware<CsrfHeaderMiddleware>();

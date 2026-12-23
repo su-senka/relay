@@ -89,4 +89,11 @@ public sealed class SecurityHeadersMiddlewareTests
         SecurityHeadersMiddleware.ResolveCollaboraOrigin(Cfg()).ShouldBeNull();
         SecurityHeadersMiddleware.BuildPolicy(null).ShouldContain("frame-src 'self';");
     }
+
+    [Fact]
+    public void Inline_scripts_are_allowed_only_for_the_dev_server()
+    {
+        SecurityHeadersMiddleware.BuildPolicy(null).ShouldContain("script-src 'self';");
+        SecurityHeadersMiddleware.BuildPolicy(null, devServer: true).ShouldContain("script-src 'self' 'unsafe-inline';");
+    }
 }
