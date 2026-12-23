@@ -7,13 +7,15 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
+
 builder.Host.UseSerilog((context, loggerConfiguration) =>
 {
     loggerConfiguration
         .WriteTo.Debug()
         .WriteTo.Console()
         .ReadFrom.Configuration(context.Configuration);
-});
+}, writeToProviders: true);
 
 builder.Services.AddPresentation(builder.Configuration);
 
@@ -56,6 +58,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapBffEndpoints();
+app.MapDefaultEndpoints();
 app.MapReverseProxy();
 
 app.MapFallbackToFile("index.html", staticFiles);
