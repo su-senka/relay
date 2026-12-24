@@ -9,18 +9,15 @@ using Relay.Infra.Persistence.Context;
 namespace Relay.Integration.Infrastructure;
 
 /// <summary>
-/// The deploy applies <c>dotnet ef migrations script --idempotent</c> with sqlcmd (bundle
-/// <c>db/schema.sql</c>), not <c>Migrate()</c>: SQL Server compiles each GO batch before it runs, so a
-/// statement that names a column added earlier in the same batch fails ("Invalid column name").
-/// <c>Migrate()</c> runs statement by statement and never sees that. 2026-11-03: the farm update failed
-/// on exactly this. Each test uses its own database on the shared container.
+/// <c>dotnet ef migrations script --idempotent</c>, run batch by batch the way sqlcmd does, is how a
+/// deployment that doesn't call <c>Migrate()</c> applies the schema. SQL Server compiles each GO batch
+/// before it runs, so a statement that names a column added earlier in the same batch fails ("Invalid
+/// column name"). <c>Migrate()</c> runs statement by statement and never sees that. Each test uses its own
+/// database on the shared container.
 /// </summary>
 [Collection(IntegrationTestCollection.Name)]
 public sealed class IdempotentSchemaScriptTests(DatabaseFixture fixture)
 {
-    // The newest migration on the server when the batch bug hit (commit 0717d94).
-    private const string ServerMigration = "20260927191758_AddAssignmentLock";
-
     [Fact]
     public async Task The_script_applies_to_an_empty_database_and_again_to_itself()
     {
@@ -34,11 +31,16 @@ public sealed class IdempotentSchemaScriptTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task The_script_upgrades_a_database_at_the_servers_migration()
+    public async Task The_script_upgrades_a_database_at_the_previous_migration()
     {
+        // The history was squashed into InitialCreate, so there is no older schema to upgrade yet.
+        var migrations = Migrations();
+        Assert.SkipWhen(migrations.Length < 2, "Only one migration: nothing to upgrade from.");
+        var previous = migrations[^2];
+
         var db = await CreateDatabaseAsync();
-        await RunAsync(db, Script(fromMigration: null, toMigration: ServerMigration));
-        (await LatestMigrationAsync(db)).ShouldBe(ServerMigration);
+        await RunAsync(db, Script(fromMigration: null, toMigration: previous));
+        (await LatestMigrationAsync(db)).ShouldBe(previous);
 
         await RunAsync(db, Script(fromMigration: null));
 
