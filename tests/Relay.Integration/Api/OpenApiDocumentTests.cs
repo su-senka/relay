@@ -55,7 +55,7 @@ public sealed class OpenApiDocumentTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task Numbers_are_numbers_and_enums_carry_their_names()
+    public async Task Schemas_describe_the_wire_format()
     {
         var ct = TestContext.Current.CancellationToken;
         var schemas = JsonNode.Parse(await ServedAsync(ct))!["components"]!["schemas"]!.AsObject();
@@ -68,6 +68,11 @@ public sealed class OpenApiDocumentTests(DatabaseFixture fixture)
         var state = schemas["AssignmentState"]!;
         state["enum"]!.AsArray().Select(v => v!.GetValue<long>()).ShouldBe([0L, 1L, 2L, 3L, 4L]);
         state["x-enum-varnames"]!.AsArray().Select(v => v!.GetValue<string>()).ShouldBe(["Ongoing", "Completed", "Canceled", "InReview", "Overdue"]);
+
+        // A reference the caller may not see is only id and visible: the rest is left out, not null.
+        schemas["AssignmentRefResponse"]!["x-omitted-when-empty"]!.AsArray().Select(v => v!.GetValue<string>())
+            .ShouldBe(["canceledByAncestor", "code", "dateOfExpectedCompletion", "name", "parent", "solvers", "state"]);
+        schemas["AssignmentDetail"]!["x-omitted-when-empty"].ShouldBeNull();
     }
 
     private async Task<string> ServedAsync(CancellationToken ct)
