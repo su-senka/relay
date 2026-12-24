@@ -35,7 +35,7 @@ CI, so run it yourself if you changed sign-in, the BFF or a main page.
 - Package versions live in `Directory.Packages.props` only. Don't put a `Version` on a
   `PackageReference`.
 - The README's [Conventions](README.md#conventions) cover the architecture rules: thin controllers,
-  no infrastructure in `Relay.Core`, fail-closed authorization, hand-kept TypeScript contracts.
+  no infrastructure in `Relay.Core`, fail-closed authorization, generated TypeScript contracts.
 - A user-visible change gets a line in [`docs/change-log.md`](docs/change-log.md) under
   `[Unreleased]`.
 

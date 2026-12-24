@@ -58,6 +58,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Mailpit in the local stack, catching all outgoing mail.
 - A devcontainer, so the whole stack runs in a GitHub Codespace. The AppHost picks up the forwarded
   addresses, and Collabora can be switched off with `Relay:Collabora`.
+- The client's API types are generated from the OpenAPI document (`npm run gen:api`), which an
+  integration test keeps equal to what the API serves. The document now has every JSON response's
+  type, plain integers, enum names, and which properties can be left out.
 
 ### Removed
 

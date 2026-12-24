@@ -95,8 +95,10 @@ cd tests/Relay.E2E && npm test             # needs the AppHost running
 - Concurrency is handled by `RowVersion` on the entities that need it.
 - Identity is the token's `sub`, read through `Relay.Core/Extensions/ClaimsPrincipalExtensions.cs`.
   The department claim is added on the API side from the database.
-- The TypeScript contracts in `src/Relay.Web/ClientApp/src/api/contracts.ts` mirror the C# contracts
-  by hand. Change a DTO and you change both sides.
+- The client's API types are generated. `ClientApp/openapi/v1.json` is the API's OpenAPI document,
+  and `npm run gen:api` turns it into `src/api/generated/schema.ts`; `src/api/contracts.ts` gives those
+  types the client's names. Change a DTO, then run the integration tests with `RELAY_UPDATE_OPENAPI=1`
+  to rewrite the document, and `npm run gen:api`. CI fails when either is out of date.
 - Package versions are central, in `Directory.Packages.props`.
 
 ## Documentation
