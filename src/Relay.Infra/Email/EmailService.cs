@@ -50,9 +50,10 @@ public class EmailService(ILogger<EmailService> logger, ISmtpClient smtpClient, 
 
         if (invalid.Count > 0)
         {
+            // Counts only: recipients are personal data and stay out of the logs.
             logger.LogWarning(
-                "Dropped {Count} recipient(s) that are not mail addresses for: {Subject}. Dropped: {Recipients}",
-                invalid.Count, subject, string.Join(", ", invalid));
+                "Dropped {Count} recipient(s) that are not mail addresses for: {Subject}",
+                invalid.Count, subject);
         }
 
         if (valid.Count == 0)
@@ -67,9 +68,8 @@ public class EmailService(ILogger<EmailService> logger, ISmtpClient smtpClient, 
         if (allowed.Count < recipientList.Count)
         {
             logger.LogInformation(
-                "Recipient filter ({Mode}) dropped {Dropped} of {Total} recipient(s) for: {Subject}. Dropped: {Recipients}",
-                settings.RecipientFilter, recipientList.Count - allowed.Count, recipientList.Count, subject,
-                string.Join(", ", recipientList.Except(allowed, StringComparer.OrdinalIgnoreCase)));
+                "Recipient filter ({Mode}) dropped {Dropped} of {Total} recipient(s) for: {Subject}",
+                settings.RecipientFilter, recipientList.Count - allowed.Count, recipientList.Count, subject);
         }
 
         if (allowed.Count == 0)
@@ -85,7 +85,7 @@ public class EmailService(ILogger<EmailService> logger, ISmtpClient smtpClient, 
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to send email to {Recipients}. Subject: {Subject}", string.Join(", ", recipientList), subject);
+            logger.LogError(ex, "Failed to send email to {Count} recipient(s). Subject: {Subject}", recipientList.Count, subject);
             throw;
         }
     }
