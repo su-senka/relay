@@ -119,18 +119,27 @@ function RefPreview({ refData: r, href, children }: { refData: AssignmentRef; hr
 
   const card = (
     <Stack spacing={0.5} onClick={(e) => e.stopPropagation()} sx={{ maxWidth: '20rem' }}>
-      <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+      <Typography
+        variant="caption"
+        sx={{
+          color: 'text.secondary',
+          fontVariantNumeric: 'tabular-nums'
+        }}>
         {formatAssignmentCode(r.code)}
       </Typography>
       <Typography variant="body2" sx={{ fontWeight: 600, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
         {r.name}
       </Typography>
       {r.parent && (
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: 'text.secondary'
+        }}>
           in {formatAssignmentCode(r.parent.code)} – {r.parent.name}
         </Typography>
       )}
-      <Stack direction="row" spacing={0.75} alignItems="center">
+      <Stack direction="row" spacing={0.75} sx={{
+        alignItems: 'center'
+      }}>
         <StatusDot tone={markTone(state, deadline)} />
         <Typography variant="caption">
           {assignmentStateLabel({ state, canceledByAncestor: r.canceledByAncestor })} · due {deadline.text}

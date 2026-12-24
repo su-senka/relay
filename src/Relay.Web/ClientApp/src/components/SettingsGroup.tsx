@@ -89,7 +89,14 @@ export function SwitchRow({
             {label}
           </Typography>
           {description && (
-            <Typography id={descriptionId} variant="caption" component="div" color="text.secondary" sx={{ mt: 0.25 }}>
+            <Typography
+              id={descriptionId}
+              variant="caption"
+              component="div"
+              sx={{
+                color: 'text.secondary',
+                mt: 0.25
+              }}>
               {description}
             </Typography>
           )}

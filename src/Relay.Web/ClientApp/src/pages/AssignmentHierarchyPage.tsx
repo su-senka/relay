@@ -67,7 +67,14 @@ function LevelControls({
 
   return (
     <Box role="group" aria-label={`Sort and filter: ${name}`} sx={{ pl: `${indent}px`, pr: 2.5, pt: 0.5, pb: 1 }}>
-      <Stack direction="row" alignItems="center" useFlexGap flexWrap="wrap" gap={1}>
+      <Stack
+        direction="row"
+        useFlexGap
+        sx={{
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 1
+        }}>
         <TextField
           select
           size="small"
@@ -101,14 +108,27 @@ function LevelControls({
           {active > 0 ? `Filter (${active})` : 'Filter'}
         </Button>
         {active > 0 && (
-          <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary',
+              fontVariantNumeric: 'tabular-nums'
+            }}>
             {shown} z {total}
           </Typography>
         )}
       </Stack>
       {filterOpen && (
         <Stack id={panelId} spacing={1.5} sx={{ mt: 1.5 }}>
-          <Stack direction="row" useFlexGap flexWrap="wrap" gap={0.75} role="group" aria-label="State">
+          <Stack
+            direction="row"
+            useFlexGap
+            role="group"
+            aria-label="State"
+            sx={{
+              flexWrap: 'wrap',
+              gap: 0.75
+            }}>
             {(Object.keys(statuses) as StatusKey[]).map((key) => {
               const on = view.states.includes(key);
               return (
@@ -124,7 +144,14 @@ function LevelControls({
               );
             })}
           </Stack>
-          <Stack direction="row" useFlexGap flexWrap="wrap" gap={1.5} alignItems="center">
+          <Stack
+            direction="row"
+            useFlexGap
+            sx={{
+              flexWrap: 'wrap',
+              gap: 1.5,
+              alignItems: 'center'
+            }}>
             <TextField
               size="small"
               label="Name or number"
@@ -210,7 +237,6 @@ function TreeRow({
     >
       <Stack
         direction="row"
-        alignItems="flex-start"
         spacing={0.5}
         // The node's menu, as a list row's: right-click, or the ⋯ that shows on hover and focus.
         onContextMenu={(e) => {
@@ -218,13 +244,13 @@ function TreeRow({
           setMenu({ anchor: null, position: { top: e.clientY, left: e.clientX } });
         }}
         sx={{
+          alignItems: 'flex-start',
           pl: `${8 + depth * INDENT}px`,
           pr: 2.5,
           py: 1,
           bgcolor: current ? 'action.hover' : undefined,
-          '&:hover .node-menu, &:focus-within .node-menu': { opacity: 1 },
-        }}
-      >
+          '&:hover .node-menu, &:focus-within .node-menu': { opacity: 1 }
+        }}>
         {node.hasChildren ? (
           <IconButton
             size="small"
@@ -266,10 +292,11 @@ function TreeRow({
           </Typography>
           <Typography
             variant="caption"
-            color="text.secondary"
             component="div"
-            sx={{ fontVariantNumeric: 'tabular-nums' }}
-          >
+            sx={{
+              color: 'text.secondary',
+              fontVariantNumeric: 'tabular-nums'
+            }}>
             {current && 'This task · '}
             {meta.join(' · ')}
           </Typography>
@@ -335,7 +362,13 @@ function TreeRow({
               </Box>
             ) : rows.length === 0 && all.length > 0 ? (
               <Box component="li" sx={{ listStyle: 'none', pl: `${childIndent}px`, py: 1 }}>
-                <Typography variant="body2" color="text.secondary" component="span" sx={{ mr: 1 }}>
+                <Typography
+                  variant="body2"
+                  component="span"
+                  sx={{
+                    color: 'text.secondary',
+                    mr: 1
+                  }}>
                   No sub-task matches the filter.
                 </Typography>
                 <Button

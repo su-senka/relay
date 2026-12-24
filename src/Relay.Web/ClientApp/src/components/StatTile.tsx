@@ -31,14 +31,18 @@ export function StatTile({
 
   const body = (
     <Stack spacing={0.75} sx={{ width: '100%', alignItems: 'flex-start' }}>
-      <Stack direction="row" spacing={0.875} alignItems="center">
+      <Stack direction="row" spacing={0.875} sx={{
+        alignItems: 'center'
+      }}>
         {dot && (
           <Box
             aria-hidden
             sx={{ width: '0.625rem', height: '0.625rem', borderRadius: '50%', bgcolor: dot, flexShrink: 0 }}
           />
         )}
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: 'text.secondary'
+        }}>
           {label}
         </Typography>
       </Stack>
@@ -46,7 +50,9 @@ export function StatTile({
         {typeof value === 'number' || typeof value === 'string' ? <SubtleNumber value={value} /> : value}
       </Typography>
       {footnote && (
-        <Typography variant="caption" color="text.secondary" noWrap>
+        <Typography variant="caption" noWrap sx={{
+          color: 'text.secondary'
+        }}>
           {footnote}
         </Typography>
       )}

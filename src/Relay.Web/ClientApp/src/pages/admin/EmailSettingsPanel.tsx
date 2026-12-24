@@ -75,7 +75,12 @@ export function EmailSettingsPanel({ notify }: { notify: Notify }) {
               </ToggleButton>
             ))}
           </ToggleButtonGroup>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+              mt: 1
+            }}>
             {current?.hint}
           </Typography>
 
@@ -83,7 +88,12 @@ export function EmailSettingsPanel({ notify }: { notify: Notify }) {
             <Typography variant="subtitle2" component="h3">
               Allow list
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+                mt: 0.5
+              }}>
               {data.allowListCount === 0 ? 'The list is empty.' : `Entries on the list: ${data.allowListCount}.`} {exampleHint}
             </Typography>
             {data.mode === 'AllowList' && data.allowListCount === 0 && (

@@ -89,7 +89,9 @@ export function RoleTiles({
                 onClick={() => onChange(togglePick(picks, { participation: tile.participation, state: null }))}
                 sx={{ ...rowSx, flexDirection: 'column', alignItems: 'flex-start', px: 1, py: 0.75 }}
               >
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: 'text.secondary'
+                }}>
                   {tile.title}
                 </Typography>
                 <Typography variant="metric" component="div">
@@ -121,7 +123,12 @@ export function RoleTiles({
                           aria-hidden
                           sx={{ width: '0.625rem', height: '0.625rem', borderRadius: '50%', bgcolor: tone(key), flexShrink: 0 }}
                         />
-                        <Typography variant="caption" color="text.secondary" sx={{ flexGrow: 1 }}>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: 'text.secondary',
+                            flexGrow: 1
+                          }}>
                           {statuses[key].label}
                         </Typography>
                         <Typography

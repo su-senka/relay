@@ -10,11 +10,13 @@ function AuthLoading() {
     <Stack
       role="status"
       aria-label="Loading"
-      alignItems="center"
-      justifyContent="center"
       spacing={2.5}
-      sx={{ minHeight: '100vh', bgcolor: 'background.default' }}
-    >
+      sx={{
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '100vh',
+        bgcolor: 'background.default'
+      }}>
       <AppMark size={48} />
       <CircularProgress size={20} />
     </Stack>

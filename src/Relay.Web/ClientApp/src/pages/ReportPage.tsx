@@ -62,7 +62,13 @@ function Facts({ rows }: { rows: [label: string, value: ReactNode][] }) {
           className="report-row"
           sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '11rem 1fr' }, columnGap: 2 }}
         >
-          <Typography variant="body2" color="text.secondary" component="dt" sx={{ pt: { xs: 1, sm: 0 } }}>
+          <Typography
+            variant="body2"
+            component="dt"
+            sx={{
+              color: 'text.secondary',
+              pt: { xs: 1, sm: 0 }
+            }}>
             {label}
           </Typography>
           <Typography variant="body2" component="dd" sx={{ m: 0, overflowWrap: 'anywhere' }}>
@@ -84,7 +90,9 @@ function Rows({ children }: { children: ReactNode }) {
 
 function None({ children }: { children: ReactNode }) {
   return (
-    <Typography variant="body2" color="text.secondary">
+    <Typography variant="body2" sx={{
+      color: 'text.secondary'
+    }}>
       {children}
     </Typography>
   );
@@ -103,7 +111,9 @@ function ReportField({ field, fields }: { field: HistoryFieldChange; fields: His
         ].map(([title, html]) =>
           html ? (
             <Box key={title} sx={{ mt: 0.5, pl: 1.5, borderLeft: 2, borderColor: 'divider' }}>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{
+                color: 'text.secondary'
+              }}>
                 {title}
               </Typography>
               <RichHtml html={html} gap="0.4em" sx={{ typography: 'body2' }} />
@@ -144,11 +154,18 @@ function ReportEntry({ entry }: { entry: HistoryEntry }) {
       className="report-row"
       sx={{ py: 0.75, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '11rem 1fr' }, columnGap: 2 }}
     >
-      <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: 'text.secondary',
+          fontVariantNumeric: 'tabular-nums'
+        }}>
         {formatDateTime(entry.occurredAtUtc)}
       </Typography>
       <Box sx={{ minWidth: 0 }}>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: 'text.secondary'
+        }}>
           {entry.actor.displayName}
         </Typography>
         {entry.items.map((item, i) => (
@@ -260,11 +277,15 @@ export function ReportPage() {
       {printStyles}
       <Stack
         direction="row"
-        justifyContent="space-between"
-        alignItems="center"
         className="no-print"
-        sx={{ maxWidth: 794, mx: 'auto', mb: { xs: 1, sm: 2 }, px: { xs: 1, sm: 0 } }}
-      >
+        sx={{
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          maxWidth: 794,
+          mx: 'auto',
+          mb: { xs: 1, sm: 2 },
+          px: { xs: 1, sm: 0 }
+        }}>
         <Button
           size="small"
           color="inherit"
@@ -294,13 +315,23 @@ export function ReportPage() {
           ) : (
             <>
               <Box component="header">
-                <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                    fontVariantNumeric: 'tabular-nums'
+                  }}>
                   Task report · {formatAssignmentCode(a.code)}
                 </Typography>
                 <Typography variant="h3" component="h1" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
                   {a.name}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                    mt: 0.75
+                  }}>
                   As of {today}
                 </Typography>
               </Box>
@@ -361,7 +392,9 @@ export function ReportPage() {
                           <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>
                             {f.safeFileName}
                           </Typography>
-                          <Typography variant="caption" color="text.secondary">
+                          <Typography variant="caption" sx={{
+                            color: 'text.secondary'
+                          }}>
                             {f.authorCommonName} · {formatDate(f.dateInserted)}
                           </Typography>
                         </Box>

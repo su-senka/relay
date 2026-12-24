@@ -157,7 +157,12 @@ export function FileDropZone({
             <Typography variant="subtitle1" sx={{ pointerEvents: 'none' }}>
               Drop files here
             </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ pointerEvents: 'none' }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'text.secondary',
+                pointerEvents: 'none'
+              }}>
               {hint}
             </Typography>
           </Box>

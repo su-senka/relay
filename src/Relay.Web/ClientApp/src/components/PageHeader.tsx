@@ -17,17 +17,21 @@ export function PageHeader({
   return (
     <Stack
       direction={{ xs: 'column', sm: 'row' }}
-      alignItems={{ xs: 'stretch', sm: 'flex-end' }}
-      justifyContent="space-between"
       spacing={2}
-      sx={{ mb: 3.5, px: 0.25 }}
-    >
+      sx={{
+        alignItems: { xs: 'stretch', sm: 'flex-end' },
+        justifyContent: 'space-between',
+        mb: 3.5,
+        px: 0.25
+      }}>
       <Stack spacing={0.5} sx={{ minWidth: 0 }}>
         <Typography variant="h2" component="h1">
           {title}
         </Typography>
         {subtitle && (
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" sx={{
+            color: 'text.secondary'
+          }}>
             {subtitle}
           </Typography>
         )}
@@ -38,10 +42,12 @@ export function PageHeader({
         <Stack
           direction="row"
           useFlexGap
-          flexWrap="wrap"
-          gap={1}
-          sx={{ flexShrink: 0, '& .MuiButton-root': { whiteSpace: 'nowrap' } }}
-        >
+          sx={{
+            flexWrap: 'wrap',
+            gap: 1,
+            flexShrink: 0,
+            '& .MuiButton-root': { whiteSpace: 'nowrap' }
+          }}>
           {actions}
         </Stack>
       )}

@@ -189,7 +189,12 @@ export function FiltersButton({
               />
             </Stack>
           </Stack>
-          <Stack direction="row" justifyContent="space-between" sx={{ mt: 2.5 }}>
+          <Stack
+            direction="row"
+            sx={{
+              justifyContent: 'space-between',
+              mt: 2.5
+            }}>
             <Button
               onClick={() =>
                 edit({
@@ -267,7 +272,15 @@ export function FilterTokens({
   if (tokens.length === 0) return null;
 
   return (
-    <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center" aria-label="Active filters">
+    <Stack
+      direction="row"
+      spacing={1}
+      useFlexGap
+      aria-label="Active filters"
+      sx={{
+        flexWrap: 'wrap',
+        alignItems: 'center'
+      }}>
       {tokens.map((token) => (
         <Chip key={token.key} size="small" label={token.label} onDelete={() => onChange(token.remove)} />
       ))}

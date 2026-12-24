@@ -45,7 +45,9 @@ function Names({ people }: { people: PersonRef[] }) {
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Box component="div" sx={{ display: 'grid', gridTemplateColumns: '6.5rem minmax(0, 1fr)', gap: 1.5, py: 0.5 }}>
-      <Typography variant="body2" color="text.secondary" component="dt">
+      <Typography variant="body2" component="dt" sx={{
+        color: 'text.secondary'
+      }}>
         {label}
       </Typography>
       <Typography variant="body2" component="dd" sx={{ m: 0, overflowWrap: 'anywhere' }}>
@@ -135,9 +137,18 @@ export function AssignmentInspector({
           borderColor: 'divider',
         }}
       >
-        <Stack direction="row" alignItems="flex-start" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: 'flex-start'
+        }}>
           <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'text.secondary',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.5
+              }}>
               {a ? formatAssignmentCode(a.code) : <Skeleton width={80} />}
               {a?.isLocked && <LockOutlinedIcon titleAccess="Locked" sx={{ fontSize: 14 }} />}
             </Typography>
@@ -151,7 +162,13 @@ export function AssignmentInspector({
             </IconButton>
           </Tooltip>
         </Stack>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1.5 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: 'center',
+            mt: 1.5
+          }}>
           <Button size="small" component={Link} to={`/assignments/${id}`} sx={{ bgcolor: 'action.hover', color: 'text.primary', px: 1.5 }}>
             Detail
           </Button>
@@ -193,7 +210,12 @@ export function AssignmentInspector({
           ))}
         </Stack>
       ) : detail.error || !a ? (
-        <Typography variant="body2" color="text.secondary" sx={{ p: 2.5 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'text.secondary',
+            p: 2.5
+          }}>
           Couldn't load the task.
         </Typography>
       ) : (
@@ -253,7 +275,9 @@ export function InspectorPlaceholder({ onUndock }: { onUndock: () => void }) {
         borderRadius: (t) => `${t.app.radius.card}px`,
       }}
     >
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{
+        color: 'text.secondary'
+      }}>
         Pick a task in the list. ↑↓ move through tasks, Esc closes the preview.
       </Typography>
       <Button size="small" onClick={onUndock} sx={{ bgcolor: 'action.hover', color: 'text.primary', px: 1.5 }}>
@@ -330,7 +354,9 @@ function InspectorBody({
         {a.description ? (
           <RichHtml html={a.description} gap="0.5em" sx={{ typography: 'body2' }} />
         ) : (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: 'text.secondary'
+          }}>
             Bez popisu.
           </Typography>
         )}

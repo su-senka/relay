@@ -221,7 +221,9 @@ export function useInlineEdit(id: number) {
 
 const conflictValue = (label: string, value: ReactNode) => (
   <Box>
-    <Typography variant="caption" color="text.secondary" component="div">
+    <Typography variant="caption" component="div" sx={{
+      color: 'text.secondary'
+    }}>
       {label}
     </Typography>
     <Typography variant="body2" component="div" sx={{ overflowWrap: 'anywhere' }}>

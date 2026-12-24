@@ -113,7 +113,9 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
           ].map((s) => (
             <Box component="li" key={s.label} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
               <Box sx={{ width: '1rem', height: '0.125rem', borderRadius: '1px', bgcolor: s.color }} />
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{
+                color: 'text.secondary'
+              }}>
                 {s.label}
               </Typography>
             </Box>
@@ -265,7 +267,9 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
             whiteSpace: 'nowrap',
           }}
         >
-          <Typography variant="caption" color="text.secondary" component="div">
+          <Typography variant="caption" component="div" sx={{
+            color: 'text.secondary'
+          }}>
             {labelOf(data[hover])}
           </Typography>
           <Typography variant="body2" sx={{ fontWeight: 650 }}>

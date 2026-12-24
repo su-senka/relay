@@ -129,7 +129,14 @@ export function RichTextEditor({ value, onChange, label, minRows = 3, disabled =
   return (
     <Box>
       {label && (
-        <Typography id={labelId} variant="caption" color="text.secondary" component="div" sx={{ mb: 0.5 }}>
+        <Typography
+          id={labelId}
+          variant="caption"
+          component="div"
+          sx={{
+            color: 'text.secondary',
+            mb: 0.5
+          }}>
           {label}
         </Typography>
       )}
@@ -153,7 +160,16 @@ export function RichTextEditor({ value, onChange, label, minRows = 3, disabled =
           },
         })}
       >
-        <Stack direction="row" spacing={0.25} alignItems="center" sx={{ px: 0.5, py: 0.25, borderBottom: 1, borderColor: 'divider' }}>
+        <Stack
+          direction="row"
+          spacing={0.25}
+          sx={{
+            alignItems: 'center',
+            px: 0.5,
+            py: 0.25,
+            borderBottom: 1,
+            borderColor: 'divider'
+          }}>
           {btn('Bold (Ctrl+B)', editor?.isActive('bold') ?? false, () => editor?.chain().focus().toggleBold().run(), <FormatBoldIcon fontSize="small" />)}
           {btn('Italic (Ctrl+I)', editor?.isActive('italic') ?? false, () => editor?.chain().focus().toggleItalic().run(), <FormatItalicIcon fontSize="small" />)}
           <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />

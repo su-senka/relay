@@ -63,7 +63,13 @@ function LinkedTitle({ target, from, asLink = true }: { target: LinkedAssignment
             {target.name}
           </Typography>
         )}
-        <Typography variant="caption" color="text.secondary" component="div" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+        <Typography
+          variant="caption"
+          component="div"
+          sx={{
+            color: 'text.secondary',
+            fontVariantNumeric: 'tabular-nums'
+          }}>
           {linkedCaption(target, from)}
         </Typography>
       </Box>
@@ -88,11 +94,21 @@ export function LinkList({
   return (
     <Stack component="ul" spacing={1.5} sx={{ m: 0, p: 0, listStyle: 'none' }}>
       {links.map((link) => (
-        <Stack key={link.id} component="li" direction="row" spacing={1} alignItems="flex-start" justifyContent="space-between">
+        <Stack
+          key={link.id}
+          component="li"
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: 'flex-start',
+            justifyContent: 'space-between'
+          }}>
           {link.target ? (
             <LinkedTitle target={link.target} from={from} />
           ) : (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: 'text.secondary'
+            }}>
               {HIDDEN_LINK}
             </Typography>
           )}
@@ -190,7 +206,9 @@ function AddLinkForm({ assignment, onClose }: { assignment: LinkSource; onClose:
       onSubmit={submit}
       onClose={onClose}
     >
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{
+        color: 'text.secondary'
+      }}>
         To "{assignment.name}". Both tasks will show the link.
       </Typography>
       <Autocomplete

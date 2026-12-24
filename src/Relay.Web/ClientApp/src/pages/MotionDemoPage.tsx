@@ -55,7 +55,14 @@ export function MotionDemoPage() {
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12, md: 6 }}>
           <Surface title="Notification badge" subtitle="Slides in at an angle and pops; disappears at zero">
-            <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Stack
+              direction="row"
+              spacing={1.5}
+              useFlexGap
+              sx={{
+                alignItems: 'center',
+                flexWrap: 'wrap'
+              }}>
               <IconButton aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} sx={{ color: 'text.secondary', mr: 1 }}>
                 <NotificationBadge count={unread}>
                   <NotificationsNoneRoundedIcon />
@@ -73,9 +80,13 @@ export function MotionDemoPage() {
 
         <Grid size={{ xs: 12, md: 6 }}>
           <Surface title="Pinning" subtitle="Pinning fills and bursts; unpinning just empties">
-            <Stack direction="row" spacing={1.5} alignItems="center">
+            <Stack direction="row" spacing={1.5} sx={{
+              alignItems: 'center'
+            }}>
               <PinToggle pinned={pinned} onToggle={() => setPinned((p) => !p)} />
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: 'text.secondary'
+              }}>
                 {pinned ? 'Pinned' : 'Not pinned'}
               </Typography>
             </Stack>
@@ -120,7 +131,9 @@ export function MotionDemoPage() {
                     <Typography component={Link} to="/my-work" variant="body2" sx={{ color: 'text.primary', fontWeight: 500, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
                       {t.name}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary" component="div">
+                    <Typography variant="caption" component="div" sx={{
+                      color: 'text.secondary'
+                    }}>
                       {t.meta}
                     </Typography>
                   </Box>
@@ -138,7 +151,9 @@ export function MotionDemoPage() {
                   <Typography variant="body2" sx={{ fontWeight: 500 }}>
                     {`Task ${i + 1}`}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary" component="div">
+                  <Typography variant="caption" component="div" sx={{
+                    color: 'text.secondary'
+                  }}>
                     {`1000 26 ${String(i + 1).padStart(3, '0')} · in ${i + 1} days`}
                   </Typography>
                 </Box>
@@ -189,7 +204,9 @@ export function MotionDemoPage() {
             <QueryStateGate isPending={loading} error={null} fallback={<Skeleton variant="rounded" height={96} />}>
               <Box sx={{ height: 96, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                 <Typography variant="metric">42</Typography>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{
+                  color: 'text.secondary'
+                }}>
                   tasks completed this month
                 </Typography>
               </Box>
@@ -199,7 +216,9 @@ export function MotionDemoPage() {
 
         <Grid size={{ xs: 12, md: 6 }}>
           <Surface title="Refused save" subtitle="The button shakes, the error is said in words">
-            <Stack direction="row" spacing={1.5} alignItems="center">
+            <Stack direction="row" spacing={1.5} sx={{
+              alignItems: 'center'
+            }}>
               <Button
                 ref={shake.ref}
                 className="relay-motion"

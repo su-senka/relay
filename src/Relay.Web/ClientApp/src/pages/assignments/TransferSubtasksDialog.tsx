@@ -85,7 +85,12 @@ export function TransferSubtasksDialog({
           label={`Select all (${selected.size} of ${subs.length})`}
         />
         {shown.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+              py: 1
+            }}>
             No sub-task matches the search.
           </Typography>
         ) : (

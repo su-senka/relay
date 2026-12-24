@@ -417,7 +417,9 @@ export function AssignmentForm({
                   >
                     {values.share && (
                       <Stack spacing={1}>
-                        <Stack direction="row" spacing={1} alignItems="center">
+                        <Stack direction="row" spacing={1} sx={{
+                          alignItems: 'center'
+                        }}>
                           <Autocomplete
                             sx={{ flexGrow: 1 }}
                             options={departmentsToAdd}
@@ -440,7 +442,12 @@ export function AssignmentForm({
                             Add
                           </Button>
                         </Stack>
-                        <Stack direction="row" flexWrap="wrap" gap={0.5}>
+                        <Stack
+                          direction="row"
+                          sx={{
+                            flexWrap: 'wrap',
+                            gap: 0.5
+                          }}>
                           {currentDepartment && <Chip size="small" label={currentDepartment.abbreviation || currentDepartment.code} title="Own department" />}
                           {values.extraDepartments.map((u) => (
                             <Chip

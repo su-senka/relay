@@ -24,7 +24,9 @@ function Metric({ value, label, to, section, color }: { value: number; label: st
       <Typography variant="h5" component="div" sx={{ color, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>
         {value}
       </Typography>
-      <Typography variant="caption" color="text.secondary" component="div">
+      <Typography variant="caption" component="div" sx={{
+        color: 'text.secondary'
+      }}>
         {label}
       </Typography>
     </MuiLink>
@@ -70,7 +72,13 @@ export function SectionStatCard({ section }: { section: SectionStatistics }) {
       }}
     >
       <Stack spacing={2}>
-        <Stack direction="row" alignItems="baseline" justifyContent="space-between" spacing={1}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: 'baseline',
+            justifyContent: 'space-between'
+          }}>
           <MuiLink
             component={Link}
             to={list}

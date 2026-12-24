@@ -25,17 +25,33 @@ export function Unavailable({
   useDocumentTitle(title);
 
   return (
-    <Stack alignItems="center" spacing={1.5} sx={{ mt: { xs: 6, sm: '12vh' }, mx: 'auto', maxWidth: 440, textAlign: 'center' }}>
+    <Stack
+      spacing={1.5}
+      sx={{
+        alignItems: 'center',
+        mt: { xs: 6, sm: '12vh' },
+        mx: 'auto',
+        maxWidth: 440,
+        textAlign: 'center'
+      }}>
       <Icon aria-hidden sx={{ fontSize: 48, color: 'text.secondary', opacity: 0.6 }} />
       <Typography variant="h3" component="h1">
         {title}
       </Typography>
-      <Typography variant="body1" color="text.secondary">
+      <Typography variant="body1" sx={{
+        color: 'text.secondary'
+      }}>
         {message}
       </Typography>
       {action && <Box sx={{ pt: 1.5 }}>{action}</Box>}
       {detail && (
-        <Typography variant="caption" color="text.secondary" sx={{ pt: 2, overflowWrap: 'anywhere' }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: 'text.secondary',
+            pt: 2,
+            overflowWrap: 'anywhere'
+          }}>
           {detail}
         </Typography>
       )}

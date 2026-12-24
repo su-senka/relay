@@ -226,10 +226,14 @@ function Widget({
 function Empty({ message }: { message: string }) {
   return (
     <Stack
-      alignItems="center"
-      justifyContent="center"
-      sx={{ flex: 1, px: 2.5, pb: 2.5, textAlign: 'center' }}
-    >
+      sx={{
+        alignItems: 'center',
+        justifyContent: 'center',
+        flex: 1,
+        px: 2.5,
+        pb: 2.5,
+        textAlign: 'center'
+      }}>
       <EmptyState compact message={message} />
     </Stack>
   );
@@ -266,7 +270,9 @@ function TaskBlock({
           ))}
           {more && (
             <Box component="li" sx={{ px: 2.5, py: 1 }}>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{
+                color: 'text.secondary'
+              }}>
                 {`The first ${block.items.length} of ${block.total}, by deadline.`}
               </Typography>
             </Box>
@@ -344,10 +350,11 @@ function TaskRow({
         <TaskName task={task} />
         <Typography
           variant="caption"
-          color="text.secondary"
           component="div"
-          sx={{ fontVariantNumeric: 'tabular-nums' }}
-        >
+          sx={{
+            color: 'text.secondary',
+            fontVariantNumeric: 'tabular-nums'
+          }}>
           {[formatAssignmentCode(task.code), status, after].filter(Boolean).join(' · ')}
         </Typography>
       </Box>
@@ -394,11 +401,19 @@ function ActivityRow({ activity: a }: { activity: MyWorkActivity }) {
       <Icon aria-hidden sx={{ fontSize: '1.125rem', color: 'text.secondary', mt: '0.125rem', flexShrink: 0 }} />
       <Box sx={{ minWidth: 0 }}>
         <TaskName task={a.task} />
-        <Typography variant="caption" color="text.secondary" component="div">
+        <Typography variant="caption" component="div" sx={{
+          color: 'text.secondary'
+        }}>
           {`${a.actor.displayName} · ${activityWhat(a)} · ${formatRelativeTime(a.atUtc)}`}
         </Typography>
         {a.comment && (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+              mt: 0.5,
+              overflowWrap: 'anywhere'
+            }}>
             {`"${a.comment}"`}
           </Typography>
         )}

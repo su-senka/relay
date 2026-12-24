@@ -135,7 +135,16 @@ export function DetailPeople({
         />
         {onTeam && offeredTeams.length > 0 && (
           <Box>
-            <Typography variant="caption" color="text.secondary" component="h3" id={`teams-${label}`} sx={{ display: 'block', mt: 0.5, mb: 0.25 }}>
+            <Typography
+              variant="caption"
+              component="h3"
+              id={`teams-${label}`}
+              sx={{
+                color: 'text.secondary',
+                display: 'block',
+                mt: 0.5,
+                mb: 0.25
+              }}>
               Or a whole team
             </Typography>
             <Box component="ul" aria-labelledby={`teams-${label}`} sx={{ listStyle: 'none', m: 0, p: 0, mx: -1, maxHeight: '16rem', overflowY: 'auto', overscrollBehavior: 'contain' }}>
@@ -163,7 +172,13 @@ export function DetailPeople({
                       <Typography variant="body2" component="span" sx={{ overflowWrap: 'anywhere' }}>
                         {g.name}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary" component="span" sx={{ flexShrink: 0 }}>
+                      <Typography
+                        variant="caption"
+                        component="span"
+                        sx={{
+                          color: 'text.secondary',
+                          flexShrink: 0
+                        }}>
                         {members}
                       </Typography>
                     </ButtonBase>
@@ -174,7 +189,9 @@ export function DetailPeople({
           </Box>
         )}
         {a.isLocked && (
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: 'text.secondary'
+          }}>
             The task is locked: whoever is listed on it can see it.
           </Typography>
         )}

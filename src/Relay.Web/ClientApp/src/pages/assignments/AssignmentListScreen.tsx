@@ -309,7 +309,15 @@ export function AssignmentListScreen<S extends string | number | null>({
       {summary && <Box sx={{ mb: 2.5 }}>{summary}</Box>}
 
       <Stack spacing={1.5} sx={{ mb: 2 }}>
-        <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center" className="no-print">
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          className="no-print"
+          sx={{
+            flexWrap: 'wrap',
+            alignItems: 'center'
+          }}>
           <Box sx={{ flexGrow: 1, flexBasis: { xs: '100%', sm: 0 }, maxWidth: { sm: 560 } }}>
             <SearchField value={view.q} onChange={setQuery} label="Search tasks" placeholder="Search name, number, description or attachment" />
           </Box>
@@ -334,11 +342,25 @@ export function AssignmentListScreen<S extends string | number | null>({
           )}
         </Stack>
         <FilterTokens view={view} lookups={lookups} onChange={update} />
-        <Stack direction="row" alignItems="center" justifyContent={segment ? 'space-between' : 'flex-end'} useFlexGap flexWrap="wrap" spacing={2}>
+        <Stack
+          direction="row"
+          useFlexGap
+          spacing={2}
+          sx={{
+            alignItems: 'center',
+            justifyContent: segment ? 'space-between' : 'flex-end',
+            flexWrap: 'wrap'
+          }}>
           {segment && (
             <SegmentedControl label={segment.label} value={segment.value} segments={segment.items} onChange={segment.onChange} />
           )}
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ ml: 'auto' }}>
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+              alignItems: 'center',
+              ml: 'auto'
+            }}>
             {tree && (
               <Stack direction="row" spacing={0.5} className="no-print">
                 <Button
@@ -362,7 +384,13 @@ export function AssignmentListScreen<S extends string | number | null>({
               </Stack>
             )}
             {shownCount !== undefined && (
-              <Typography variant="body2" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' }, flexShrink: 0 }}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: 'text.secondary',
+                  display: { xs: 'none', sm: 'block' },
+                  flexShrink: 0
+                }}>
                 {matchTree
                   ? `${shownCount} matching ${plural(shownCount, ['task', 'tasks'])}`
                   : `${shownCount}${subsToggle && !view.subs ? ' top-level' : ''} ${plural(shownCount, ['task', 'tasks'])}`}

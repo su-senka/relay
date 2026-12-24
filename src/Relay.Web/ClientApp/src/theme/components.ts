@@ -1,4 +1,4 @@
-import { alpha } from '@mui/material';
+import { alpha, buttonClasses } from '@mui/material';
 import type { Components, Theme } from '@mui/material/styles';
 import { blur, dataPalette, easing, elevation, materials, neutral, radius } from './tokens';
 
@@ -183,8 +183,9 @@ export const components: Components<Theme> = {
       text: ({ theme }) => ({
         color: theme.palette.text.primary,
         '&:hover': { backgroundColor: theme.palette.action.hover },
+        // MUI 9 has no textPrimary class: a primary text button is text plus colorPrimary.
+        [`&.${buttonClasses.colorPrimary}`]: { color: theme.palette.primary.main },
       }),
-      textPrimary: ({ theme }) => ({ color: theme.palette.primary.main }),
     },
   },
 

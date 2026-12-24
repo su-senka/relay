@@ -246,7 +246,13 @@ export function AttachmentsPanel(props: Props) {
                 <>
                   {row.fileName}
                   {row.isHidden && (
-                    <Typography variant="caption" component="span" color="text.secondary" sx={{ ml: 1 }}>
+                    <Typography
+                      variant="caption"
+                      component="span"
+                      sx={{
+                        color: 'text.secondary',
+                        ml: 1
+                      }}>
                       Deleted
                     </Typography>
                   )}
@@ -266,8 +272,16 @@ export function AttachmentsPanel(props: Props) {
           ))}
         </AdminList>
 
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mt: 2 }}>
-          <Typography variant="caption" color="text.secondary" aria-live="polite">
+        <Stack
+          direction="row"
+          sx={{
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            mt: 2
+          }}>
+          <Typography variant="caption" aria-live="polite" sx={{
+            color: 'text.secondary'
+          }}>
             {total === 0 ? 'No files' : `${filesCount(total)}, page ${page + 1} of ${pages}`}
           </Typography>
           <Stack direction="row" spacing={1}>
@@ -416,7 +430,9 @@ function StorageAudit({ notify }: { notify: Notify }) {
         sx={{ height: 'auto' }}
       >
         {result && !result.supported && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: 'text.secondary'
+          }}>
             This storage doesn't support the check.
           </Typography>
         )}
@@ -454,7 +470,9 @@ function PathList({ title, paths, total }: { title: string; paths: string[]; tot
         ))}
       </Box>
       {total > paths.length && (
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: 'text.secondary'
+        }}>
           Zobrazeno {paths.length} z {total}.
         </Typography>
       )}

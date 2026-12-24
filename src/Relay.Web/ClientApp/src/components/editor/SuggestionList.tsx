@@ -44,7 +44,14 @@ export function SuggestionMenu<T>({
       })}
     >
       {note !== null ? (
-        <Typography variant="caption" component="div" color="text.secondary" sx={{ px: 1.5, py: 1 }}>
+        <Typography
+          variant="caption"
+          component="div"
+          sx={{
+            color: 'text.secondary',
+            px: 1.5,
+            py: 1
+          }}>
           {note}
         </Typography>
       ) : (

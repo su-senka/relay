@@ -6,7 +6,9 @@ import { visuallyHidden } from '../../lib/a11y';
 export function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" component="dt">
+      <Typography variant="caption" component="dt" sx={{
+        color: 'text.secondary'
+      }}>
         {label}
       </Typography>
       <Typography variant="body2" component="dd" sx={{ m: 0, overflowWrap: 'anywhere' }}>
@@ -36,7 +38,12 @@ export function EditableFact({
   // While editing, the field's own label names it; a second one above it would crowd it.
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" component="dt" sx={editing ? visuallyHidden : undefined}>
+      <Typography
+        variant="caption"
+        component="dt"
+        sx={[{
+          color: 'text.secondary'
+        }, editing && visuallyHidden]}>
         {label}
       </Typography>
       <Box component="dd" sx={{ m: 0 }}>
@@ -123,7 +130,9 @@ export function InlineEditor({
             {error}
           </Typography>
         )}
-        <Stack direction="row" spacing={1} justifyContent="flex-end">
+        <Stack direction="row" spacing={1} sx={{
+          justifyContent: 'flex-end'
+        }}>
           <Button size="small" color="inherit" onClick={onCancel} disabled={saving}>
             Cancel
           </Button>

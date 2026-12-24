@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { Alert, Button, IconButton, List, ListItemIcon, ListItemText, Tooltip, Typography } from '@mui/material';
 import { AnimatePresence } from 'motion/react';
@@ -60,7 +60,9 @@ export function PendingAttachments({
         )}
 
         {files.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: 'text.secondary'
+          }}>
             The files upload right after the task is created.
           </Typography>
         ) : (

@@ -17,17 +17,27 @@ export function SectionHeader({
   return (
     <Stack
       direction="row"
-      alignItems="baseline"
-      justifyContent="space-between"
       spacing={2}
-      sx={{ mb: 1.5, px: 0.25 }}
-    >
-      <Stack direction="row" alignItems="baseline" spacing={1.25} sx={{ minWidth: 0 }}>
+      sx={{
+        alignItems: 'baseline',
+        justifyContent: 'space-between',
+        mb: 1.5,
+        px: 0.25
+      }}>
+      <Stack
+        direction="row"
+        spacing={1.25}
+        sx={{
+          alignItems: 'baseline',
+          minWidth: 0
+        }}>
         <Typography variant="h5" component="h2">
           {title}
         </Typography>
         {meta && (
-          <Typography variant="body2" color="text.secondary" noWrap>
+          <Typography variant="body2" noWrap sx={{
+            color: 'text.secondary'
+          }}>
             {meta}
           </Typography>
         )}

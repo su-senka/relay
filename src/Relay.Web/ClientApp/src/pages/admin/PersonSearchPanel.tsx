@@ -33,7 +33,9 @@ export function PersonSearchPanel() {
           </Box>
         ) : found.isPending ? (
           <Box sx={{ px: 2.5, py: 1.5 }}>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: 'text.secondary'
+            }}>
               Searching…
             </Typography>
           </Box>
@@ -70,7 +72,12 @@ export function PersonSearchPanel() {
                     <Typography variant="body2" sx={{ flex: '1 1 10rem', minWidth: 0, fontWeight: 600, overflowWrap: 'break-word' }}>
                       {p.displayName}
                     </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: 'text.secondary',
+                        overflowWrap: 'anywhere'
+                      }}>
                       {p.email}
                     </Typography>
                     <ChevronRightRoundedIcon aria-hidden fontSize="small" sx={{ color: 'text.secondary' }} />

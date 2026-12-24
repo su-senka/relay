@@ -72,7 +72,14 @@ export function NotificationsMenu() {
               ))}
               {items.length > MENU_ROWS && (
                 <Box component="li">
-                  <Typography variant="caption" color="text.secondary" component="div" sx={{ px: 2.5, py: 1.25 }}>
+                  <Typography
+                    variant="caption"
+                    component="div"
+                    sx={{
+                      color: 'text.secondary',
+                      px: 2.5,
+                      py: 1.25
+                    }}>
                     {`${items.length} unread, the newest ${MENU_ROWS} here.`}
                   </Typography>
                 </Box>

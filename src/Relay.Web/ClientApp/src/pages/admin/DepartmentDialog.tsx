@@ -122,17 +122,32 @@ export function DepartmentDialog({ department, notify, onClose }: { department: 
               Admins
             </Typography>
             {draft.admins.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: 'text.secondary'
+              }}>
                 The department has no admin.
               </Typography>
             ) : (
               <Box component="ul" aria-label="Department admins" sx={{ listStyle: 'none', m: 0, p: 0 }}>
                 {draft.admins.map((a) => (
-                  <Stack component="li" key={a.guid} direction="row" alignItems="center" spacing={1} sx={{ py: 0.5 }}>
+                  <Stack
+                    component="li"
+                    key={a.guid}
+                    direction="row"
+                    spacing={1}
+                    sx={{
+                      alignItems: 'center',
+                      py: 0.5
+                    }}>
                     <Box sx={{ minWidth: 0, flexGrow: 1 }}>
                       <Typography variant="body2">{a.displayName}</Typography>
                       {a.email && (
-                        <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: 'text.secondary',
+                            overflowWrap: 'anywhere'
+                          }}>
                           <MuiLink href={`mailto:${a.email}`} color="inherit" underline="hover">
                             {a.email}
                           </MuiLink>
@@ -152,7 +167,13 @@ export function DepartmentDialog({ department, notify, onClose }: { department: 
                 ))}
               </Box>
             )}
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ mt: 1.5 }}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={1}
+              sx={{
+                alignItems: { xs: 'stretch', sm: 'center' },
+                mt: 1.5
+              }}>
               <Box sx={{ flex: 1 }}>
                 <SinglePersonPicker label="Add admin" value={newAdmin} onChange={setNewAdmin} />
               </Box>

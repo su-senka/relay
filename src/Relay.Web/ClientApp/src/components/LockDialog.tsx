@@ -34,16 +34,20 @@ function ImpactRow({
   return (
     <Stack
       direction="row"
-      alignItems="center"
       spacing={1.75}
-      sx={{ py: 1.5, '&:not(:last-of-type)': { borderBottom: 1, borderColor: 'divider' } }}
-    >
+      sx={{
+        alignItems: 'center',
+        py: 1.5,
+        '&:not(:last-of-type)': { borderBottom: 1, borderColor: 'divider' }
+      }}>
       <Box sx={{ color: 'text.secondary', display: 'flex' }}>{icon}</Box>
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {label}
         </Typography>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: 'text.secondary'
+        }}>
           {detail}
         </Typography>
       </Box>
@@ -104,7 +108,12 @@ export function LockDialog({
       <DialogTitle id={titleId}>{locking ? 'Lock task' : 'Unlock task'}</DialogTitle>
 
       <DialogContent>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'text.secondary',
+            mb: 2
+          }}>
           {locking
             ? 'A lock hides this task and all its sub-tasks from everyone not involved in them. The people involved, their deputies, department admins and app admins keep access.'
             : 'Unlocking returns the task and its sub-tasks to the whole department\'s normal view. Pins and notification subscriptions the lock removed don\'t come back.'}

@@ -36,7 +36,9 @@ export function BulkActionBar({
         bgcolor: 'action.selected',
       }}
     >
-      <Typography variant="body2" fontWeight={500}>
+      <Typography variant="body2" sx={{
+        fontWeight: 500
+      }}>
         {count} {plural(count, ['item', 'items'])} selected
       </Typography>
       <Box sx={{ flexGrow: 1 }} />

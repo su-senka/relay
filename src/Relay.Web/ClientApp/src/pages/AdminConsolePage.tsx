@@ -111,7 +111,15 @@ function Sidebar({ groups, current }: { groups: PanelGroup[]; current: PanelKey 
     >
       {groups.map((g, i) => (
         <Box key={g.label} sx={{ mt: i > 0 ? 3 : 0 }}>
-          <Typography variant="overline" color="text.secondary" component="h2" sx={{ display: 'block', px: 1.5, mb: 0.5 }}>
+          <Typography
+            variant="overline"
+            component="h2"
+            sx={{
+              color: 'text.secondary',
+              display: 'block',
+              px: 1.5,
+              mb: 0.5
+            }}>
             {g.label}
           </Typography>
           <Stack component="ul" spacing={0.25} sx={{ listStyle: 'none', m: 0, p: 0 }}>
@@ -153,7 +161,15 @@ function PanelList({ groups }: { groups: PanelGroup[] }) {
     <Stack component="nav" aria-label="Admin areas" spacing={3}>
       {groups.map((g) => (
         <Box key={g.label}>
-          <Typography variant="overline" color="text.secondary" component="h2" sx={{ display: 'block', px: 2, mb: 0.75 }}>
+          <Typography
+            variant="overline"
+            component="h2"
+            sx={{
+              color: 'text.secondary',
+              display: 'block',
+              px: 2,
+              mb: 0.75
+            }}>
             {g.label}
           </Typography>
           <Surface padding={0}>
@@ -242,7 +258,9 @@ export function AdminConsolePage() {
       ) : wide ? (
         <Box sx={{ maxWidth: 1240, mx: 'auto' }}>
           <PageHeader title="Admin" subtitle={showDepartment && department ? `${department.departmentName} (${department.code})` : 'App'} />
-          <Stack direction="row" spacing={4} alignItems="flex-start">
+          <Stack direction="row" spacing={4} sx={{
+            alignItems: 'flex-start'
+          }}>
             <Sidebar groups={groups} current={current!.key} />
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>{content}</Box>
           </Stack>

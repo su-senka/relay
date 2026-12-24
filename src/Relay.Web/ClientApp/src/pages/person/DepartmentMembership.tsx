@@ -48,7 +48,13 @@ export function DepartmentMembership({ guid, name, departmentId }: { guid: strin
   return (
     <Surface title="Department" sx={{ height: 'auto' }}>
       {superAdmin || canAdd ? (
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ maxWidth: 520 }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1}
+          sx={{
+            alignItems: { xs: 'stretch', sm: 'center' },
+            maxWidth: 520
+          }}>
           <TextField select size="small" label="Department" value={value} onChange={(e) => setChoice(e.target.value)} sx={{ flex: 1 }}>
             <MenuItem value={NONE}>No department</MenuItem>
             {list.map((d) => (
@@ -62,7 +68,9 @@ export function DepartmentMembership({ guid, name, departmentId }: { guid: strin
           </Button>
         </Stack>
       ) : (
-        <Stack direction="row" spacing={2} alignItems="center">
+        <Stack direction="row" spacing={2} sx={{
+          alignItems: 'center'
+        }}>
           <Typography variant="body2" sx={{ flexGrow: 1 }}>
             {name} is in a department you administer.
           </Typography>

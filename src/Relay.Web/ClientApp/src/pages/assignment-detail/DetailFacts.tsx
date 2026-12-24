@@ -258,7 +258,9 @@ function PercentEditor({ a, edit, close }: { a: AssignmentDetail; edit: Edit; cl
   return (
     <InlineEditor onSave={save} onCancel={close} saving={d.saving} error={d.error}>
       <Box sx={{ px: 1 }}>
-        <Typography variant="caption" color="text.secondary" component="div" id="percent-label">
+        <Typography variant="caption" component="div" id="percent-label" sx={{
+          color: 'text.secondary'
+        }}>
           Progress: {d.draft} %
         </Typography>
         <Slider
@@ -273,7 +275,9 @@ function PercentEditor({ a, edit, close }: { a: AssignmentDetail; edit: Edit; cl
           slotProps={{ input: { autoFocus: true } }}
         />
         {ready && (
-          <Typography variant="caption" color="text.secondary" component="div" id="percent-hint">
+          <Typography variant="caption" component="div" id="percent-hint" sx={{
+            color: 'text.secondary'
+          }}>
             {a.isReviewSubmitter ? 'Once saved, you can submit the task for review.' : 'Only the solver submits the task for review.'}
           </Typography>
         )}
@@ -414,7 +418,9 @@ export function ListFact({ label, add, children }: { label: string; add?: ReactN
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-        <Typography variant="caption" color="text.secondary" component="dt">
+        <Typography variant="caption" component="dt" sx={{
+          color: 'text.secondary'
+        }}>
           {label}
         </Typography>
         {add}

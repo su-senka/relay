@@ -41,14 +41,17 @@ export function Surface({
         // title (large text, narrow cards) instead of sliding over it.
         <Stack
           direction="row"
-          alignItems="flex-start"
-          justifyContent="space-between"
           useFlexGap
-          flexWrap="wrap"
-          columnGap={2}
-          rowGap={1.5}
-          sx={{ px: padding, pt: padding, pb: subtitle ? 0.25 : 0 }}
-        >
+          sx={{
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            columnGap: 2,
+            rowGap: 1.5,
+            px: padding,
+            pt: padding,
+            pb: subtitle ? 0.25 : 0
+          }}>
           <Box sx={{ minWidth: 0, flex: '1 1 10rem', overflowWrap: 'break-word' }}>
             {title && (
               <Typography variant="subtitle1" component="h2">
@@ -56,7 +59,9 @@ export function Surface({
               </Typography>
             )}
             {subtitle && (
-              <Typography variant="caption" color="text.secondary" component="div">
+              <Typography variant="caption" component="div" sx={{
+                color: 'text.secondary'
+              }}>
                 {subtitle}
               </Typography>
             )}

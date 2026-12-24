@@ -72,7 +72,14 @@ export function NotificationRow({
             {text.task}
           </Typography>
         )}
-        <Typography variant="caption" component="span" color="text.secondary" sx={{ display: 'block', fontVariantNumeric: 'tabular-nums' }}>
+        <Typography
+          variant="caption"
+          component="span"
+          sx={{
+            color: 'text.secondary',
+            display: 'block',
+            fontVariantNumeric: 'tabular-nums'
+          }}>
           {text.code && `${text.code} · `}
           <span title={formatDateTime(item.createdAt)}>{formatRelativeTime(item.createdAt)}</span>
         </Typography>
@@ -85,7 +92,9 @@ export function NotificationRow({
   };
 
   return (
-    <Stack direction="row" alignItems="flex-start">
+    <Stack direction="row" sx={{
+      alignItems: 'flex-start'
+    }}>
       {item.assignmentId != null ? (
         <ButtonBase
           component={Link}

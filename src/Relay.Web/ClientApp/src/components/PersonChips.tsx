@@ -27,13 +27,17 @@ export function PersonChips({
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 0.5 }}>
-        <Typography variant="caption" color="text.secondary" component="div">
+        <Typography variant="caption" component="div" sx={{
+          color: 'text.secondary'
+        }}>
           {label}
         </Typography>
         {action}
       </Box>
       {people.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: 'text.secondary'
+        }}>
           –
         </Typography>
       ) : (

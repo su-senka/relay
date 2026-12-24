@@ -86,7 +86,14 @@ export function NotificationSettingsButton({ assignmentId }: { assignmentId: num
           <Typography id="notification-settings-title" variant="subtitle1" component="h2">
             Notifications
           </Typography>
-          <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.25, mb: 1.5 }}>
+          <Typography
+            variant="caption"
+            component="p"
+            sx={{
+              color: 'text.secondary',
+              mt: 0.25,
+              mb: 1.5
+            }}>
             {/* A switch silences the mail and the bell alike. */}
             What we'll send you about this task.
           </Typography>

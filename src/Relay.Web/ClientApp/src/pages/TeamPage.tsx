@@ -20,14 +20,25 @@ import { TeamDialog, type TeamTarget } from './teams/TeamDialog';
 function Work({ member }: { member: TeamMember }) {
   if (member.open === 0)
     return (
-      <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
-        nothing in progress
-      </Typography>
+      <Typography
+        variant="caption"
+        sx={{
+          color: 'text.secondary',
+          flexShrink: 0
+        }}>nothing in progress
+              </Typography>
     );
   return (
-    <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>
-      {member.open} in progress
-      {member.overdue > 0 && (
+    <Typography
+      variant="caption"
+      sx={{
+        color: 'text.secondary',
+        flexShrink: 0,
+        fontVariantNumeric: 'tabular-nums',
+        textAlign: 'right'
+      }}>
+      {member.open}in progress
+            {member.overdue > 0 && (
         <>
           {' · '}
           <Box component="span" sx={{ color: (t) => t.app.data.danger }}>
@@ -85,7 +96,9 @@ export function TeamPage() {
         subtitle={g ? [`Team of ${department}`, g.description].filter(Boolean).join(' · ') : undefined}
         actions={
           g && (
-            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+            <Stack direction="row" spacing={1} useFlexGap sx={{
+              flexWrap: 'wrap'
+            }}>
               {g.canManage && (
                 <Button sx={quiet} onClick={() => setTarget({ id: g.id, departmentId: g.departmentId })}>
                   Edit

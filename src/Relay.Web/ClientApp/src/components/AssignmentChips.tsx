@@ -14,7 +14,13 @@ import { StatusDot } from './StatusDot';
  */
 export function StateChip({ state }: { state: AssignmentState }) {
   return (
-    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
+    <Stack
+      direction="row"
+      spacing={0.75}
+      sx={{
+        alignItems: 'center',
+        minWidth: 0
+      }}>
       <StatusDot tone={stateColors[state]} />
       <Typography variant="body2" noWrap>
         {stateLabels[state]}

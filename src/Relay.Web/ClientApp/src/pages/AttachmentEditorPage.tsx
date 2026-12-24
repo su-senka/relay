@@ -121,7 +121,13 @@ function NativeView({ attachmentId, fileName }: { attachmentId: number; fileName
   }
   if (!content.data) {
     return (
-      <Stack alignItems="center" justifyContent="center" sx={{ flex: 1 }} role="status">
+      <Stack
+        role="status"
+        sx={{
+          alignItems: 'center',
+          justifyContent: 'center',
+          flex: 1
+        }}>
         <CircularProgress size={28} aria-label="Loading attachment" />
       </Stack>
     );
@@ -197,7 +203,9 @@ export function AttachmentEditorPage({ mode = 'edit' }: { mode?: AttachmentPageM
           title={failed.title}
           message={failed.message}
           action={
-            <Stack direction="row" spacing={1} justifyContent="center">
+            <Stack direction="row" spacing={1} sx={{
+              justifyContent: 'center'
+            }}>
               {failed.retry && (
                 <Button variant="contained" onClick={() => void session.refetch()}>
                   Try again
@@ -215,9 +223,19 @@ export function AttachmentEditorPage({ mode = 'edit' }: { mode?: AttachmentPageM
 
   if (!session.data) {
     return (
-      <Stack alignItems="center" justifyContent="center" spacing={2} sx={{ height: '100vh', bgcolor: 'background.default' }} role="status">
+      <Stack
+        spacing={2}
+        role="status"
+        sx={{
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: '100vh',
+          bgcolor: 'background.default'
+        }}>
         <CircularProgress size={28} aria-hidden />
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: 'text.secondary'
+        }}>
           Opening attachment…
         </Typography>
       </Stack>
@@ -229,9 +247,10 @@ export function AttachmentEditorPage({ mode = 'edit' }: { mode?: AttachmentPageM
       <Stack
         component="header"
         direction="row"
-        alignItems="center"
         spacing={1.5}
-        sx={(t) => ({
+        sx={[{
+          alignItems: 'center'
+        }, (t) => ({
           minHeight: 48,
           py: 0.75,
           flexShrink: 0,
@@ -241,8 +260,7 @@ export function AttachmentEditorPage({ mode = 'edit' }: { mode?: AttachmentPageM
           bgcolor: t.app.materials.chrome,
           backdropFilter: t.app.blur,
           WebkitBackdropFilter: t.app.blur,
-        })}
-      >
+        })]}>
         <AppMark size={24} />
         <Typography variant="subtitle2" component="h1" sx={{ minWidth: 0, flexGrow: 1, overflowWrap: 'anywhere' }}>
           {session.data.fileName}

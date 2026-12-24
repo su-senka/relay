@@ -52,7 +52,9 @@ function DescriptionDiff({ field }: { field: HistoryFieldChange }) {
         <Stack spacing={1} sx={{ mt: 0.5 }}>
           {field.from && (
             <Box sx={{ borderLeft: 3, borderColor: (t) => t.app.data.danger, pl: 1.5 }}>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{
+                color: 'text.secondary'
+              }}>
                 Old description
               </Typography>
               <RichHtml html={field.from} gap="0" sx={{ typography: 'body2' }} />
@@ -60,7 +62,9 @@ function DescriptionDiff({ field }: { field: HistoryFieldChange }) {
           )}
           {field.to && (
             <Box sx={{ borderLeft: 3, borderColor: 'text.primary', pl: 1.5 }}>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{
+                color: 'text.secondary'
+              }}>
                 New description
               </Typography>
               <RichHtml html={field.to} gap="0" sx={{ typography: 'body2' }} />
@@ -109,10 +113,14 @@ function ItemBlock({ item }: { item: HistoryItem }) {
   const { Icon } = meta;
 
   return (
-    <Stack direction="row" spacing={1} alignItems="flex-start">
+    <Stack direction="row" spacing={1} sx={{
+      alignItems: 'flex-start'
+    }}>
       <Icon fontSize="small" sx={{ mt: '2px', color: (t) => (meta.tone ? t.app.data[meta.tone] : t.palette.action.active) }} />
       <Box sx={{ minWidth: 0 }}>
-        <Typography variant="body2" fontWeight={500}>
+        <Typography variant="body2" sx={{
+          fontWeight: 500
+        }}>
           {meta.label}
           {item.isSystemGenerated && (
             <Chip label="automatic" size="small" variant="outlined" sx={{ ml: 1, height: 18, fontSize: '0.65rem' }} />
@@ -142,7 +150,11 @@ function EntryCard({
   return (
     <Stack direction="row" spacing={1.5}>
       {}
-      <Stack alignItems="center" sx={{ flexShrink: 0 }}>
+      <Stack
+        sx={{
+          alignItems: 'center',
+          flexShrink: 0
+        }}>
         <Tooltip title={entry.actor.displayName}>
           {entry.isSystemGenerated ? (
             <Avatar sx={{ width: 32, height: 32, fontSize: '0.8rem', bgcolor: 'action.disabled' }}>
@@ -162,12 +174,25 @@ function EntryCard({
       </Stack>
 
       <Box sx={{ pb: isLast ? 0 : 2.5, minWidth: 0, flexGrow: 1 }}>
-        <Stack direction="row" spacing={1} alignItems="baseline" flexWrap="wrap">
-          <Typography variant="body2" fontWeight={600}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: 'baseline',
+            flexWrap: 'wrap'
+          }}>
+          <Typography variant="body2" sx={{
+            fontWeight: 600
+          }}>
             {entry.actor.displayName}
           </Typography>
           <Tooltip title={formatDateTime(entry.occurredAtUtc)}>
-            <Typography variant="caption" color="text.secondary" sx={{ cursor: 'default' }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'text.secondary',
+                cursor: 'default'
+              }}>
               {formatRelativeTime(entry.occurredAtUtc)}
             </Typography>
           </Tooltip>
@@ -220,7 +245,9 @@ export function ChangeHistory({ assignmentId }: { assignmentId: number }) {
           control={<Switch size="small" checked={showSystem} onChange={(e) => setShowSystem(e.target.checked)} />}
           labelPlacement="start"
           label={
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: 'text.secondary'
+            }}>
               System changes{hiddenCount > 0 && !showSystem ? ` (${hiddenCount})` : ''}
             </Typography>
           }
@@ -264,9 +291,12 @@ export function ChangeHistory({ assignmentId }: { assignmentId: number }) {
         {query.data?.hasMore && take >= HISTORY_MAX_TAKE && (
           <Typography
             variant="caption"
-            color="text.secondary"
-            sx={{ display: 'block', textAlign: 'center', pt: 1 }}
-          >
+            sx={{
+              color: 'text.secondary',
+              display: 'block',
+              textAlign: 'center',
+              pt: 1
+            }}>
             Showing the first {HISTORY_MAX_TAKE} entries; older changes can't be loaded.
           </Typography>
         )}

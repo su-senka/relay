@@ -18,8 +18,16 @@ export function EmptyState({
 }) {
   if (compact) {
     return (
-      <Stack direction="row" alignItems="center" spacing={1.5} sx={{ py: 1 }}>
-        <Typography variant="body2" color="text.secondary">
+      <Stack
+        direction="row"
+        spacing={1.5}
+        sx={{
+          alignItems: 'center',
+          py: 1
+        }}>
+        <Typography variant="body2" sx={{
+          color: 'text.secondary'
+        }}>
           {message}
         </Typography>
         {action}
@@ -28,7 +36,13 @@ export function EmptyState({
   }
 
   return (
-    <Stack alignItems="center" spacing={1.5} sx={{ py: 6, color: 'text.secondary' }}>
+    <Stack
+      spacing={1.5}
+      sx={{
+        alignItems: 'center',
+        py: 6,
+        color: 'text.secondary'
+      }}>
       <InboxIcon fontSize="large" />
       <Typography>{message}</Typography>
       {action}

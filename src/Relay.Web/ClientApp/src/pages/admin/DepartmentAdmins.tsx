@@ -54,7 +54,14 @@ export function DepartmentAdmins({ department, notify, inset = false }: { depart
   return (
     <Box sx={inset ? { pl: { xs: 2, sm: 5 }, pr: 2, pt: 1, pb: 2 } : undefined}>
       {inset && (
-        <Typography variant="caption" color="text.secondary" component="h3" sx={{ display: 'block', mb: 0.5 }}>
+        <Typography
+          variant="caption"
+          component="h3"
+          sx={{
+            color: 'text.secondary',
+            display: 'block',
+            mb: 0.5
+          }}>
           Department admins
         </Typography>
       )}
@@ -71,11 +78,24 @@ export function DepartmentAdmins({ department, notify, inset = false }: { depart
         <AdminScroll fill={false}>
           <Box component="ul" aria-label={`Admins of ${label}`} sx={{ listStyle: 'none', m: 0, p: 0 }}>
             {admins.map((a) => (
-              <Stack component="li" key={a.guid} direction="row" alignItems="center" spacing={1} sx={{ py: 0.5 }}>
+              <Stack
+                component="li"
+                key={a.guid}
+                direction="row"
+                spacing={1}
+                sx={{
+                  alignItems: 'center',
+                  py: 0.5
+                }}>
                 <Box sx={{ minWidth: 0, flexGrow: 1 }}>
                   <Typography variant="body2">{a.displayName}</Typography>
                   {a.email && (
-                    <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: 'text.secondary',
+                        overflowWrap: 'anywhere'
+                      }}>
                       {a.email}
                     </Typography>
                   )}
@@ -88,7 +108,14 @@ export function DepartmentAdmins({ department, notify, inset = false }: { depart
           </Box>
         </AdminScroll>
       )}
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ mt: 1.5, maxWidth: 520 }}>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1}
+        sx={{
+          alignItems: { xs: 'stretch', sm: 'center' },
+          mt: 1.5,
+          maxWidth: 520
+        }}>
         <Box sx={{ flex: 1 }}>
           <SinglePersonPicker label="Add admin" value={newAdmin} onChange={setNewAdmin} />
         </Box>

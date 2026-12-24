@@ -136,7 +136,9 @@ function DescriptionEditor({ a, onDone, edit }: { a: AssignmentDetail; onDone: (
           {error}
         </Typography>
       )}
-      <Stack direction="row" spacing={1} justifyContent="flex-end">
+      <Stack direction="row" spacing={1} sx={{
+        justifyContent: 'flex-end'
+      }}>
         <Button size="small" color="inherit" onClick={onDone} disabled={saving}>
           Cancel
         </Button>

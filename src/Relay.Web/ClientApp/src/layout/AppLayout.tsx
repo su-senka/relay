@@ -218,7 +218,9 @@ export function AppLayout() {
             <CalendarTodayRoundedIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText primary="Year" slotProps={{ primary: { variant: 'body1' } }} />
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: 'text.secondary'
+          }}>
             {year}
           </Typography>
         </ListItemButton>
@@ -232,7 +234,9 @@ export function AppLayout() {
               <ApartmentRoundedIcon fontSize="small" />
             </ListItemIcon>
             <ListItemText primary="Department" slotProps={{ primary: { variant: 'body1' } }} />
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: 'text.secondary'
+            }}>
               {departmentOptionLabel(department)}
             </Typography>
           </ListItemButton>
@@ -268,9 +272,12 @@ export function AppLayout() {
             <Divider sx={{ my: 2, mx: 2.5 }} />
             <Typography
               variant="overline"
-              color="text.secondary"
-              sx={{ display: 'block', px: 2.5, pb: 0.75 }}
-            >
+              sx={{
+                color: 'text.secondary',
+                display: 'block',
+                px: 2.5,
+                pb: 0.75
+              }}>
               Pinned
             </Typography>
             <List disablePadding>
@@ -351,10 +358,14 @@ export function AppLayout() {
             component={Link}
             to="/"
             direction="row"
-            alignItems="center"
             spacing={1.25}
-            sx={{ textDecoration: 'none', color: 'inherit', ml: 0.5, mr: 1 }}
-          >
+            sx={{
+              alignItems: 'center',
+              textDecoration: 'none',
+              color: 'inherit',
+              ml: 0.5,
+              mr: 1
+            }}>
             <AppMark />
             <Typography
               variant="subtitle1"
@@ -370,7 +381,13 @@ export function AppLayout() {
 
           <Box sx={{ flexGrow: 1 }} />
 
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ mr: 0.5 }}>
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+              alignItems: 'center',
+              mr: 0.5
+            }}>
             <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
               <ChromeButton
                 icon={<CalendarTodayRoundedIcon fontSize="small" />}
@@ -477,7 +494,9 @@ export function AppLayout() {
               <Typography variant="subtitle2" noWrap>
                 {user?.name}
               </Typography>
-              <Typography variant="caption" color="text.secondary" noWrap>
+              <Typography variant="caption" noWrap sx={{
+                color: 'text.secondary'
+              }}>
                 {statusLabel}
               </Typography>
             </Stack>
@@ -491,7 +510,9 @@ export function AppLayout() {
           >
             <Box sx={{ px: 2, pt: 0.5, pb: 1.25, maxWidth: 320 }}>
               <Typography variant="subtitle2">{user?.name}</Typography>
-              <Typography variant="caption" color="text.secondary" component="div">
+              <Typography variant="caption" component="div" sx={{
+                color: 'text.secondary'
+              }}>
                 {statusLabel}
               </Typography>
             </Box>

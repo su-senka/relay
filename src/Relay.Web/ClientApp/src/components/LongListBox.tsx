@@ -62,10 +62,13 @@ export function LongListBox({
       {showCount && (
         <Typography
           variant="caption"
-          color="text.secondary"
           component="div"
-          sx={{ pl: `${indent}px`, py: 0.5, fontVariantNumeric: 'tabular-nums' }}
-        >
+          sx={{
+            color: 'text.secondary',
+            pl: `${indent}px`,
+            py: 0.5,
+            fontVariantNumeric: 'tabular-nums'
+          }}>
           {subordinatesCount(count)}
         </Typography>
       )}

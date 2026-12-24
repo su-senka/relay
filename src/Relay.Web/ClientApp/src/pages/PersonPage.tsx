@@ -68,7 +68,13 @@ function Teams({ guid }: { guid: string }) {
               <Typography variant="body2" component="span" sx={{ overflowWrap: 'anywhere' }}>
                 {g.name}
               </Typography>
-              <Typography variant="caption" color="text.secondary" component="span" sx={{ flexShrink: 0 }}>
+              <Typography
+                variant="caption"
+                component="span"
+                sx={{
+                  color: 'text.secondary',
+                  flexShrink: 0
+                }}>
                 {g.departmentAbbreviation || g.departmentCode} · {g.memberCount} {plural(g.memberCount, ['member', 'members'])}
               </Typography>
             </ButtonBase>
@@ -85,7 +91,15 @@ const days = (value: number | null) => (value === null ? '–' : `${Math.round(v
 /** One comparison row: the person's own figure beside the department's median and range, never a rank. */
 function CompareRow({ label, own, spread, format }: { label: string; own: number | null; spread: Spread | null; format: (v: number | null) => string }) {
   return (
-    <Stack direction="row" spacing={2} justifyContent="space-between" alignItems="baseline" flexWrap="wrap" useFlexGap>
+    <Stack
+      direction="row"
+      spacing={2}
+      useFlexGap
+      sx={{
+        justifyContent: 'space-between',
+        alignItems: 'baseline',
+        flexWrap: 'wrap'
+      }}>
       <Typography variant="body2">{label}</Typography>
       <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
         <strong>{format(own)}</strong>
@@ -108,7 +122,9 @@ function Comparison({ overview }: { overview: PersonOverview }) {
       subtitle="The median and range of people in the department, no ranking. Counts only tasks they are responsible for."
     >
       {comparison === null ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: 'text.secondary'
+        }}>
           The comparison shows once at least 5 people in the department have data. Otherwise it would give away individual figures.
         </Typography>
       ) : (
@@ -117,7 +133,9 @@ function Comparison({ overview }: { overview: PersonOverview }) {
           <CompareRow label="Overdue" own={stats.overdue} spread={comparison.overdue} format={(v) => String(v ?? '–')} />
           <CompareRow label="Completed on time" own={stats.onTimeRate} spread={comparison.onTimeRate} format={percent} />
           <CompareRow label="Time to complete" own={stats.medianDaysToClose} spread={comparison.medianDaysToClose} format={days} />
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: 'text.secondary'
+          }}>
             Compared with {comparison.people} {plural(comparison.people, ['person', 'people'])} with data.
           </Typography>
         </Stack>
@@ -223,7 +241,9 @@ function AssignmentList({ guid }: { guid: string }) {
             Couldn't load the tasks.
           </Typography>
         ) : items.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: 'text.secondary'
+          }}>
             No tasks for this selection.
           </Typography>
         ) : (
@@ -256,14 +276,23 @@ function AssignmentList({ guid }: { guid: string }) {
                       '&:hover': { bgcolor: 'action.hover' },
                     }}
                   >
-                    <Typography variant="body2" color="text.secondary" sx={{ width: '6.5rem', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: 'text.secondary',
+                        width: '6.5rem',
+                        flexShrink: 0,
+                        fontVariantNumeric: 'tabular-nums'
+                      }}>
                       {formatAssignmentCode(a.code)}
                     </Typography>
                     <Box sx={{ flex: '1 1 12rem', minWidth: 0 }}>
                       <Typography variant="body2" sx={{ overflowWrap: 'break-word' }}>
                         {a.name}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary">
+                      <Typography variant="caption" sx={{
+                        color: 'text.secondary'
+                      }}>
                         {a.roles.map((r) => roleLabels[r]).join(', ')}
                         {' · '}
                         {assignmentStateLabel(a)}

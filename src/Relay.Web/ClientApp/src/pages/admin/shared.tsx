@@ -177,7 +177,14 @@ export function AdminRow({
           {primary}
         </Typography>
         {secondary && (
-          <Typography variant="caption" color="text.secondary" component="span" sx={{ display: 'block', overflowWrap: 'anywhere' }}>
+          <Typography
+            variant="caption"
+            component="span"
+            sx={{
+              color: 'text.secondary',
+              display: 'block',
+              overflowWrap: 'anywhere'
+            }}>
             {secondary}
           </Typography>
         )}
@@ -203,12 +210,25 @@ export function AdminRow({
           }}
         >
           {body}
-          <Typography className="edit-hint" variant="body2" component="span" color="text.secondary" aria-hidden sx={{ flexShrink: 0 }}>
+          <Typography
+            className="edit-hint"
+            variant="body2"
+            component="span"
+            aria-hidden
+            sx={{
+              color: 'text.secondary',
+              flexShrink: 0
+            }}>
             Edit
           </Typography>
         </ButtonBase>
       ) : (
-        <Stack direction="row" alignItems="center" spacing={2} sx={rowPadding}>
+        <Stack
+          direction="row"
+          spacing={2}
+          sx={[{
+            alignItems: 'center'
+          }, ...(Array.isArray(rowPadding) ? rowPadding : [rowPadding])]}>
           {body}
           {trailing}
         </Stack>

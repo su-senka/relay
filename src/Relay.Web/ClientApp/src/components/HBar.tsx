@@ -31,9 +31,7 @@ export function HBar({
   const row = (
     <Stack
       direction="row"
-      alignItems="center"
       useFlexGap
-      columnGap={1.75}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
@@ -48,16 +46,21 @@ export function HBar({
           : undefined
       }
       sx={{
+        alignItems: 'center',
+        columnGap: 1.75,
         cursor: onClick ? 'pointer' : 'default',
         borderRadius: (t) => `${t.app.radius.control}px`,
         px: 1,
         mx: -1,
         py: 0.75,
+
         // Touch: a 44px row (rule 9).
         '@media (pointer: coarse)': onClick ? { minHeight: 44 } : undefined,
+
         transition: (t) => `background-color .16s ${t.app.easing}`,
         '&:hover': onClick ? { bgcolor: 'action.hover' } : undefined,
         '&:focus-visible': { outline: (t) => `2px solid ${t.app.data.focus}`, outlineOffset: 2 },
+
         // Label, bar and count need ~16rem side by side. Narrower (a phone at large text), the
         // label and count share a line and the bar runs full width beneath them.
         '@container (max-width: 16rem)': {
@@ -65,9 +68,8 @@ export function HBar({
           rowGap: 0.5,
           '& > .hbar-label': { width: 'auto', flex: '1 1 auto' },
           '& > .hbar-track': { order: 3, flexBasis: '100%' },
-        },
-      }}
-    >
+        }
+      }}>
       <Typography
         variant="body2"
         className="hbar-label"

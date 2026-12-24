@@ -241,7 +241,9 @@ export function ActivityCalendar({ year, days, label }: { year: number; days: Ac
             zIndex: 1,
           }}
         >
-          <Typography variant="caption" color="text.secondary" component="div">
+          <Typography variant="caption" component="div" sx={{
+            color: 'text.secondary'
+          }}>
             {dayFormat.format(activeCell.date)}
           </Typography>
           <Typography variant="body2" sx={{ fontWeight: 650 }}>
@@ -250,18 +252,41 @@ export function ActivityCalendar({ year, days, label }: { year: number; days: Ac
         </Box>
       )}
 
-      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap spacing={1.5} sx={{ mt: 1.5 }}>
-        <Typography variant="caption" color="text.secondary">
+      <Stack
+        direction="row"
+        useFlexGap
+        spacing={1.5}
+        sx={{
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          mt: 1.5
+        }}>
+        <Typography variant="caption" sx={{
+          color: 'text.secondary'
+        }}>
           {activeDays} active days
         </Typography>
-        <Stack direction="row" alignItems="center" spacing={0.5} aria-hidden>
-          <Typography variant="caption" color="text.secondary" sx={{ mr: 0.5 }}>
+        <Stack direction="row" spacing={0.5} aria-hidden sx={{
+          alignItems: 'center'
+        }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary',
+              mr: 0.5
+            }}>
             Less
           </Typography>
           {[ramp.empty, ...ramp.steps].map((fill) => (
             <Box key={fill} sx={{ width: '0.625rem', height: '0.625rem', borderRadius: '2px', bgcolor: fill }} />
           ))}
-          <Typography variant="caption" color="text.secondary" sx={{ ml: 0.5 }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary',
+              ml: 0.5
+            }}>
             More
           </Typography>
         </Stack>

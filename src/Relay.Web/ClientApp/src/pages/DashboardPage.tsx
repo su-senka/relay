@@ -140,7 +140,15 @@ function MoreLink({ to, children }: { to: string; children: string }) {
  */
 function AllClear({ departmentLabel }: { departmentLabel: string }) {
   return (
-    <Stack alignItems="center" justifyContent="center" spacing={1.5} sx={{ height: '100%', py: 4, textAlign: 'center' }}>
+    <Stack
+      spacing={1.5}
+      sx={{
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100%',
+        py: 4,
+        textAlign: 'center'
+      }}>
       <Box
         aria-hidden
         sx={{
@@ -160,7 +168,12 @@ function AllClear({ departmentLabel }: { departmentLabel: string }) {
         <Typography variant="subtitle1" component="p">
           All on time
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'text.secondary',
+            mt: 0.25
+          }}>
           {departmentLabel ? `No task in ${departmentLabel} is overdue.` : 'No task is overdue.'}
         </Typography>
       </Box>
@@ -292,7 +305,14 @@ export function DashboardPage() {
                 <AllClear departmentLabel={departmentLabel} />
               ) : (
                 <Stack spacing={2} sx={{ height: '100%' }}>
-                  <Stack direction="row" alignItems="flex-end" useFlexGap flexWrap="wrap" columnGap={1.5}>
+                  <Stack
+                    direction="row"
+                    useFlexGap
+                    sx={{
+                      alignItems: 'flex-end',
+                      flexWrap: 'wrap',
+                      columnGap: 1.5
+                    }}>
                     <Typography variant="metricLead" component="div" sx={{ color: data.danger }}>
                       {overdueCount}
                     </Typography>
@@ -403,7 +423,13 @@ export function DashboardPage() {
           <Surface title="Tasks over time" subtitle={`${trendTotal} completed · ${createdTotal} created in ${year}`}>
             <QueryStateGate isPending={trend.isPending} error={trend.error} fallback={<Placeholder height={148} />}>
               {trendTotal === 0 && createdTotal === 0 ? (
-                <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                    py: 4,
+                    textAlign: 'center'
+                  }}>
                   No tasks were created or completed this year yet.
                 </Typography>
               ) : (

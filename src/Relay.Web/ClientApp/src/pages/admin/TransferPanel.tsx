@@ -139,7 +139,12 @@ export function TransferPanel({ departmentId, notify }: { departmentId: number; 
               />
             ))}
           </AdminList>
-          <Stack direction="row" justifyContent="flex-end" sx={{ mt: 2 }}>
+          <Stack
+            direction="row"
+            sx={{
+              justifyContent: 'flex-end',
+              mt: 2
+            }}>
             <Button variant="contained" onClick={move} disabled={transfer.busy || !transfer.ready}>
               Move {tasksCount(marked.length)} to {year + 1}
             </Button>

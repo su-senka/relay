@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import SendIcon from '@mui/icons-material/Send';
 import {
   Alert,
@@ -122,7 +122,9 @@ export function CommentsSection({ assignmentId, plain = false }: { assignmentId:
           <Skeleton variant="rounded" height={104} />
         )}
         {draft.saved && (
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: 'text.secondary'
+          }}>
             Draft saved
           </Typography>
         )}
@@ -162,9 +164,13 @@ export function CommentsSection({ assignmentId, plain = false }: { assignmentId:
                   size={36}
                 />
                 <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                  <Stack direction="row" spacing={1} alignItems="baseline">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: 'baseline'
+                  }}>
                     <Typography variant="subtitle2">{comment.author.displayName}</Typography>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{
+                      color: 'text.secondary'
+                    }}>
                       {formatDateTime(comment.dateCreated)}
                     </Typography>
                   </Stack>

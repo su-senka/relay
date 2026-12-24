@@ -14,10 +14,13 @@ export function SignInPage() {
   return (
     <Stack
       component="main"
-      alignItems="center"
-      justifyContent="center"
-      sx={{ minHeight: '100vh', bgcolor: 'background.default', px: 2 }}
-    >
+      sx={{
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '100vh',
+        bgcolor: 'background.default',
+        px: 2
+      }}>
       <Paper
         sx={{
           width: '100%',
@@ -28,13 +31,23 @@ export function SignInPage() {
           boxShadow: (t) => t.app.elevation.raised,
         }}
       >
-        <Stack spacing={3} alignItems="center" sx={{ textAlign: 'center' }}>
+        <Stack
+          spacing={3}
+          sx={{
+            alignItems: 'center',
+            textAlign: 'center'
+          }}>
           <AppMark size={56} />
           <Box>
             <Typography variant="h2" component="h1">
               Relay
             </Typography>
-            <Typography color="text.secondary" sx={{ mt: 1, textWrap: 'balance' }}>
+            <Typography
+              sx={{
+                color: 'text.secondary',
+                mt: 1,
+                textWrap: 'balance'
+              }}>
               Sign in to continue.
             </Typography>
           </Box>

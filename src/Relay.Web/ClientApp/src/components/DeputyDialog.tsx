@@ -65,7 +65,9 @@ export function DeputyDialog({ userGuid, open, onClose }: DeputyDialogProps) {
         ) : undefined
       }
     >
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{
+        color: 'text.secondary'
+      }}>
         Your deputy can act for you while you are away.
       </Typography>
       <SinglePersonPicker label="Deputy" value={selected} onChange={setSelected} />

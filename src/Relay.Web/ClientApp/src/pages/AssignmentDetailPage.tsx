@@ -287,12 +287,21 @@ export function AssignmentDetailPage() {
       <Stack
         direction={{ xs: 'column', md: 'row' }}
         spacing={2}
-        alignItems={{ md: 'flex-start' }}
-        justifyContent="space-between"
-        sx={{ mb: 3.5 }}
-      >
+        sx={{
+          alignItems: { md: 'flex-start' },
+          justifyContent: 'space-between',
+          mb: 3.5
+        }}>
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="body2" color="text.secondary" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center' }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 0.75,
+              alignItems: 'center'
+            }}>
             <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>
               {formatAssignmentCode(assignment.code)}
             </Box>
@@ -327,7 +336,13 @@ export function AssignmentDetailPage() {
           <StatusLine assignment={assignment} />
         </Box>
 
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: 'center',
+            flexShrink: 0
+          }}>
           {canSubmit && (
             <Button variant="contained" onClick={() => reviewMutation.mutate(ReviewAction.Submit)} disabled={reviewMutation.isPending}>
               Submit for review
@@ -557,7 +572,16 @@ function StatusLine({ assignment: a }: { assignment: AssignmentDetail }) {
   );
 
   return (
-    <Stack direction="row" alignItems="center" useFlexGap flexWrap="wrap" sx={{ mt: 1, gap: 1, typography: 'body2' }}>
+    <Stack
+      direction="row"
+      useFlexGap
+      sx={{
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        mt: 1,
+        gap: 1,
+        typography: 'body2'
+      }}>
       <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
         <StatusDot tone={markTone(a.state, deadline)} />
         {deadline.overdue ? 'Overdue' : assignmentStateLabel(a)}

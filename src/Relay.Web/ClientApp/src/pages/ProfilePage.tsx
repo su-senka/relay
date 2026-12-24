@@ -34,9 +34,13 @@ function findEmailClaim(claims: { type: string; value: string }[]): string | nul
 
 function Fact({ label, children, action }: { label: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <Stack direction="row" alignItems="center" spacing={2}>
+    <Stack direction="row" spacing={2} sx={{
+      alignItems: 'center'
+    }}>
       <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-        <Typography variant="caption" color="text.secondary" component="dt">
+        <Typography variant="caption" component="dt" sx={{
+          color: 'text.secondary'
+        }}>
           {label}
         </Typography>
         <Typography variant="body2" component="dd" sx={{ m: 0, overflowWrap: 'anywhere' }}>
@@ -123,16 +127,20 @@ export function ProfilePage() {
     <Box sx={{ maxWidth: 1240, mx: 'auto' }}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
-        alignItems={{ xs: 'flex-start', sm: 'center' }}
         spacing={{ xs: 2, sm: 2.5 }}
-        sx={{ mb: 3.5, px: 0.25 }}
-      >
+        sx={{
+          alignItems: { xs: 'flex-start', sm: 'center' },
+          mb: 3.5,
+          px: 0.25
+        }}>
         <UserAvatar guid={user.id} name={user.name} version={myPhotoVersion} size={72} />
         <Box sx={{ minWidth: 0, flexGrow: 1 }}>
           <Typography variant="h2" component="h1" sx={{ overflowWrap: 'anywhere' }}>
             {user.name}
           </Typography>
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" sx={{
+            color: 'text.secondary'
+          }}>
             {department ? `${role} · ${department.abbreviation || department.departmentName}` : role}
           </Typography>
         </Box>
@@ -244,7 +252,9 @@ export function ProfilePage() {
                   {pinned.data.map((a, i) => (
                     <Box component="li" key={a.id}>
                       {i > 0 && <Divider sx={{ ml: 2.5 }} />}
-                      <Stack direction="row" alignItems="center">
+                      <Stack direction="row" sx={{
+                        alignItems: 'center'
+                      }}>
                         <ButtonBase
                           component={Link}
                           to={`/assignments/${a.id}`}

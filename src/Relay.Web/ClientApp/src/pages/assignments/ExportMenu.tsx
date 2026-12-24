@@ -76,7 +76,15 @@ export function ExportMenu({
         slotProps={{ list: { 'aria-label': 'Export' } }}
       >
         {count !== undefined && (
-          <Typography variant="caption" color="text.secondary" component="div" sx={{ px: 2, pt: 0.5, pb: 1 }}>
+          <Typography
+            variant="caption"
+            component="div"
+            sx={{
+              color: 'text.secondary',
+              px: 2,
+              pt: 0.5,
+              pb: 1
+            }}>
             {count} {plural(count, ['task', 'tasks'])} in the current view
           </Typography>
         )}

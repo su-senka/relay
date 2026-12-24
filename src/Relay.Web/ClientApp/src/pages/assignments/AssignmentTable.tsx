@@ -689,7 +689,9 @@ function HiddenRow({ row, ctx }: { row: AssignmentTreeRow; ctx: RowContext }) {
       <PlainRow ctx={ctx}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: row.depth * 2.5 }}>
           <Box sx={{ width: 28, flexShrink: 0 }} />
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: 'text.secondary'
+          }}>
             Task you don't have access to
           </Typography>
         </Box>
@@ -821,22 +823,28 @@ const AssignmentRow = memo(function AssignmentRow({ row, depth, ctx }: { row: As
                 <LinkMark count={row.linkCount} />
               </Box>
               {(treeRow?.matchedInDescription || treeRow?.matchedInAttachment) && (
-                <Typography variant="caption" color="text.secondary" component="div">
+                <Typography variant="caption" component="div" sx={{
+                  color: 'text.secondary'
+                }}>
                   {treeRow.matchedInAttachment ? 'match in attachment' : 'match in description'}
                 </Typography>
               )}
               {ctx.searching && row.parentCode && (
-                <Typography variant="caption" color="text.secondary" component="div">
+                <Typography variant="caption" component="div" sx={{
+                  color: 'text.secondary'
+                }}>
                   in {formatAssignmentCode(row.parentCode)} › {row.parentName}
                 </Typography>
               )}
               {/* Narrow screens: number, state and deadline fold under the name. */}
               <Typography
                 variant="caption"
-                color="text.secondary"
                 component="div"
-                sx={{ display: { xs: 'block', sm: 'none' }, '@media print': { display: 'none' } }}
-              >
+                sx={{
+                  color: 'text.secondary',
+                  display: { xs: 'block', sm: 'none' },
+                  '@media print': { display: 'none' }
+                }}>
                 {formatAssignmentCode(row.code)} ·{' '}
                 {ctx.showState && <>{isOverdue(row) ? 'Overdue' : assignmentStateLabel(row)} · </>}
                 <Box component="span" sx={{ whiteSpace: 'nowrap', color: (t) => deadlineColor(deadline, t, 'inherit') }}>

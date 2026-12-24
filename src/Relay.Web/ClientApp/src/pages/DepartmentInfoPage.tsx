@@ -140,14 +140,29 @@ function PeopleCard({
 /** One person: their photo or initials, the name, and under it the mail or the function. Not a link. */
 function PersonRow({ guid, name, detail, vacant = false }: { guid?: string; name: string; detail?: string; vacant?: boolean }) {
   return (
-    <Stack component="li" direction="row" spacing={1.5} alignItems="center" sx={{ px: 2.5, py: 1, minWidth: 0 }}>
+    <Stack
+      component="li"
+      direction="row"
+      spacing={1.5}
+      sx={{
+        alignItems: 'center',
+        px: 2.5,
+        py: 1,
+        minWidth: 0
+      }}>
       <UserAvatar guid={guid} name={vacant ? '?' : name} size={36} aria-hidden />
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="body2" color={vacant ? 'text.secondary' : 'text.primary'} sx={{ overflowWrap: 'anywhere' }}>
           {name}
         </Typography>
         {detail && (
-          <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>
+          <Typography
+            variant="caption"
+            component="div"
+            sx={{
+              color: 'text.secondary',
+              overflowWrap: 'anywhere'
+            }}>
             {detail}
           </Typography>
         )}

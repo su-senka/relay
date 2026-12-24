@@ -70,7 +70,13 @@ export function createRefExtensions(options: RefOptions) {
     keyOf: (a) => String(a.id),
     attrsOf: (a) => ({ id: a.id, label: `#${shortAssignmentCode(a.code)}` }),
     renderItem: (a) => (
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: 'center',
+          minWidth: 0
+        }}>
         <StatusDot tone={markTone(a.state, deadlineText(a.dateOfExpectedCompletion, a.state))} />
         <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
           {shortAssignmentCode(a.code)}
@@ -78,7 +84,12 @@ export function createRefExtensions(options: RefOptions) {
         <Typography variant="body2" sx={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {a.name}
         </Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: 'text.secondary',
+            flexShrink: 0
+          }}>
           {a.year}
         </Typography>
       </Stack>
@@ -100,18 +111,28 @@ export function createRefExtensions(options: RefOptions) {
     attrsOf: (p) => ({ id: p.guid.toLowerCase(), label: `@${p.displayName}` }),
     renderItem: (p) => (
       <Box sx={{ minWidth: 0 }}>
-        <Stack direction="row" spacing={1} alignItems="baseline">
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: 'baseline'
+        }}>
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
             {p.displayName}
           </Typography>
           {p.isParticipant && (
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: 'text.secondary'
+            }}>
               on the task
             </Typography>
           )}
         </Stack>
         {/* On a task, anyone not on it joins Informed when the text is saved. */}
-        <Typography variant="caption" component="div" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+        <Typography
+          variant="caption"
+          component="div"
+          sx={{
+            color: 'text.secondary',
+            overflowWrap: 'anywhere'
+          }}>
           {p.isParticipant === false ? 'Will be added as Informed' : p.email}
         </Typography>
       </Box>
