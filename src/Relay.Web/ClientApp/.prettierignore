@@ -1,0 +1,2 @@
+# Written by `npm run gen:api`; CI checks it is what the generator makes.
+src/api/generated/

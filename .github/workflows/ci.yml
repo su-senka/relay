@@ -71,6 +71,8 @@ jobs:
           cache-dependency-path: src/Relay.Web/ClientApp/package-lock.json
 
       - run: npm ci
+      - name: Generated API types match openapi/v1.json
+        run: npm run gen:api -- --check
       - run: npm run lint
       - run: npm test
       - run: npm run build
