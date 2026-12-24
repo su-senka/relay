@@ -43,7 +43,7 @@ public class AttachmentsV1Controller(
     private const string EmptyFileMessage = "The file is empty (0 B) and can't be uploaded.";
 
     [HttpPost("paged")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AdminAttachmentPageDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]

@@ -35,6 +35,8 @@ using Relay.Core.Features.Assignments.Queries.GetAssignmentDetail;
 using Relay.Core.Features.Assignments.Queries.GetAssignmentHierarchy;
 using Relay.Core.Features.Assignments.Queries.GetAssignmentHierarchyChildren;
 using Relay.Core.Features.Assignments.Contracts.Queries.GetLockImpact;
+using Relay.Core.Features.Assignments.Contracts.Queries.GetHierarchy;
+using Relay.Core.Features.Assignments.Contracts.Queries.ListPinnedAssignments;
 using Relay.Core.Features.Assignments.Queries.GetDeleteImpact;
 using Relay.Core.Features.Assignments.Queries.GetLockImpact;
 using Relay.Core.Features.Assignments.Queries.GetCompletionTrend;
@@ -294,7 +296,7 @@ public class AssignmentsV1Controller(IMediator mediator, IAssignmentAuthorizatio
 
     [HttpGet("search")]
     [EnableRateLimiting(SearchRateLimitPolicy)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(IEnumerable<AssignmentBaseData>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
@@ -339,7 +341,7 @@ public class AssignmentsV1Controller(IMediator mediator, IAssignmentAuthorizatio
         => Ok(new CanCreateTopLevelResponse { CanCreateTopLevel = await assignmentAuthorizationService.CanCreateTopLevelAsync(User) });
 
     [HttpGet("primarybase/{year:int}/{departmentId:int}")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(IEnumerable<AssignmentBaseData>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
@@ -353,7 +355,7 @@ public class AssignmentsV1Controller(IMediator mediator, IAssignmentAuthorizatio
     }
 
     [HttpGet("hierarchy/{id:int}")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(GetAssignmentHierarchyResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -365,7 +367,7 @@ public class AssignmentsV1Controller(IMediator mediator, IAssignmentAuthorizatio
     }
 
     [HttpGet("hierarchy-children/{id:int}")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(List<GetAssignmentHierarchyResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -377,7 +379,7 @@ public class AssignmentsV1Controller(IMediator mediator, IAssignmentAuthorizatio
     }
 
     [HttpGet("pinned")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(List<PinnedAssignmentResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> ListPinnedAssignments(
@@ -388,9 +390,9 @@ public class AssignmentsV1Controller(IMediator mediator, IAssignmentAuthorizatio
     }
 
     [HttpPut("pin/{id:int}")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(PinAssignmentResultResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PinAssignmentResultResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(PinAssignmentResultResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> PinAssignment(
@@ -518,7 +520,7 @@ public class AssignmentsV1Controller(IMediator mediator, IAssignmentAuthorizatio
     }
 
     [HttpGet("subordinates/{id:int}")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(List<ListAssignmentsAssignmentResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -599,7 +601,7 @@ public class AssignmentsV1Controller(IMediator mediator, IAssignmentAuthorizatio
     }
 
     [HttpGet("getbasebyid/{id:int}")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AssignmentBaseData), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -613,7 +615,7 @@ public class AssignmentsV1Controller(IMediator mediator, IAssignmentAuthorizatio
     }
 
     [HttpGet("detail/{id:int}")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AssignmentDetail), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -823,7 +825,7 @@ public class AssignmentsV1Controller(IMediator mediator, IAssignmentAuthorizatio
     }
 
     [HttpGet("activeyearsinfo/{departmentId:int}")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(IEnumerable<YearInfo>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]

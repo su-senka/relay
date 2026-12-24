@@ -114,7 +114,7 @@ public class PositionsV1Controller(IMediator mediator) : ControllerBase
     }
 
     [HttpGet("{id:int}/has-assignments")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<object>> HasAssignments([FromRoute] int id, CancellationToken cancellationToken)
