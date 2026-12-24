@@ -37,7 +37,7 @@ vi.mock('../components/DeputyDialog', () => ({
   DeputyDialog: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Deputy" /> : null),
 }));
 
-const department = { id: 1, code: 5, departmentName: 'Finance', abbreviation: 'FIN' };
+const department = { id: 1, code: 5, departmentName: 'Finance', abbreviation: 'FIN', admins: [], config: null };
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

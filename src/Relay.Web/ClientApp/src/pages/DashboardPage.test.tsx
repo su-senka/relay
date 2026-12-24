@@ -41,7 +41,7 @@ const attentionRows = [
   },
 ];
 
-const department = { id: 7, code: 7, departmentName: 'Department seven', abbreviation: 'DS7' };
+const department = { id: 7, code: 7, departmentName: 'Department seven', abbreviation: 'DS7', admins: [], config: null };
 
 function renderDashboard() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

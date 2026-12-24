@@ -96,7 +96,7 @@ describe('AttachmentsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Actions for plan.docx' }));
     expect(screen.queryByRole('menuitem', { name: 'Restore' })).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
-    expect(mocks.adminList.mock.calls[0][0]).toMatchObject({ departmentId: 5, year: 2026, state: 'active' });
+    expect(mocks.adminList.mock.calls[0][0]).toMatchObject({ departmentId: 5, year: 2026, state: 'Active' });
   });
 
   it('restores a deleted file and says so', async () => {

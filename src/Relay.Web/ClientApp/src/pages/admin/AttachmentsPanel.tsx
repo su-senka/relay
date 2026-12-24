@@ -32,10 +32,10 @@ import { AdminList, AdminRow, PanelShell, type Notify } from './shared';
 const PAGE_SIZE = 50;
 
 const sorts: { value: AttachmentSort; label: string }[] = [
-  { value: 'dateInsertedDesc', label: 'Newest' },
-  { value: 'dateInsertedAsc', label: 'Oldest' },
-  { value: 'nameAsc', label: 'By name' },
-  { value: 'sizeDesc', label: 'Largest' },
+  { value: 'DateInsertedDesc', label: 'Newest' },
+  { value: 'DateInsertedAsc', label: 'Oldest' },
+  { value: 'NameAsc', label: 'By name' },
+  { value: 'SizeDesc', label: 'Largest' },
 ];
 
 const filesCount = (n: number) => `${n} ${plural(n, ['file', 'files'])}`;
@@ -53,8 +53,8 @@ export function AttachmentsPanel(props: Props) {
   const { year: globalYear } = useSelectedYear();
 
   const [year, setYear] = useState(globalYear);
-  const [state, setState] = useState<AttachmentStateFilter>('active');
-  const [sort, setSort] = useState<AttachmentSort>('dateInsertedDesc');
+  const [state, setState] = useState<AttachmentStateFilter>('Active');
+  const [sort, setSort] = useState<AttachmentSort>('DateInsertedDesc');
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [taskName, setTaskName] = useState('');
@@ -166,9 +166,9 @@ export function AttachmentsPanel(props: Props) {
                 value={state}
                 onChange={setState}
                 segments={[
-                  { value: 'active', label: 'Active' },
-                  { value: 'deleted', label: 'Deleted' },
-                  { value: 'all', label: 'All' },
+                  { value: 'Active', label: 'Active' },
+                  { value: 'Deleted', label: 'Deleted' },
+                  { value: 'All', label: 'All' },
                 ]}
               />
               <ExportMenu

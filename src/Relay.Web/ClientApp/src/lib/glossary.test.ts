@@ -29,7 +29,7 @@ describe('glossary', () => {
   });
 
   it('names the states exactly', () => {
-    expect(Object.values(stateLabels).sort()).toEqual(['Canceled', 'Completed', 'In review', 'Ongoing']);
+    expect(Object.values(stateLabels).sort()).toEqual(['Canceled', 'Completed', 'In review', 'Ongoing', 'Overdue']);
     expect(assignmentStateLabel({ state: AssignmentState.Canceled, canceledByAncestor: { id: 1 } })).toBe('Canceled with parent task');
   });
 

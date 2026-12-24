@@ -8,10 +8,11 @@ function detail(over: Partial<AssignmentDetail> = {}): AssignmentDetail {
   return {
     id: 1, parentId: null, level: 0, code: '26001', name: 'Parent', year: 2026, state: AssignmentState.Ongoing,
     dateStarted: '2026-02-01T00:00:00', dateOfExpectedCompletion: '2026-06-30T00:00:00',
-    percentFinished: 10, category: null, description: '', sections: [{ id: 4, name: 'Payroll', departmentId: 1 }], owner: null,
+    percentFinished: 10, category: null, description: '', sections: [{ id: 4, name: 'Payroll', departmentId: 1, totalAss: 0, totalCompleted: 0, totalLate: 0 }], owner: null,
     position: null, solverList: [person], createdBy: person, coworkers: [], informed: [], dateClosed: null, dateCreated: '2026-01-15T00:00:00', departments: [], primaryDepartmentId: 1, tags: [],
     isLocked: false, lockedAtUtc: null, lockedBy: null, rowVersion: 'AA==', canReadAttachments: true,
-    depth: 1, hasChildren: false, isReviewSubmitter: false, canSubmitForReview: false, canApproveReview: false, canCreateSubAssignment: false, ...over,
+    depth: 1, hasChildren: false, isReviewSubmitter: false, canSubmitForReview: false, canApproveReview: false, canCreateSubAssignment: false,
+    isTransfered: false, canceledByAncestor: null, openDescendantCount: 0, isShared: false, ...over,
   };
 }
 

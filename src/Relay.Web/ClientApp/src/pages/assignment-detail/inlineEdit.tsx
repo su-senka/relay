@@ -14,6 +14,9 @@ import { addedInformedMessage } from '../../lib/mentions';
 /** What a save came to: an editor stays open on a failure and shows its message. */
 export type SaveResult = { ok: true } | { ok: false; message: string };
 
+/** What a change sends back: the task as it is now. Only some changes add people as Informed. */
+type EditResult = Pick<InlineEditResponse, 'detail' | 'rowVersion'> & Partial<Pick<InlineEditResponse, 'addedInformed'>>;
+
 /** How the conflict dialog names a field and shows both values. */
 export interface FieldDescription {
   label: string;
@@ -72,7 +75,7 @@ export function useInlineEdit(id: number) {
     resolve: (overwrite: boolean) => void;
   } | null>(null);
 
-  const apply = (response: InlineEditResponse) => {
+  const apply = (response: EditResult) => {
     const added = addedInformedMessage(response.addedInformed);
     if (added) toast(added);
     queryClient.setQueryData<AssignmentDetail>(detailKey(id), { ...response.detail, rowVersion: response.rowVersion });
@@ -92,7 +95,7 @@ export function useInlineEdit(id: number) {
   };
 
   /** A change with no note and no conflict to settle: people, tags, sections. */
-  const call = async (send: () => Promise<InlineEditResponse>): Promise<SaveResult> => {
+  const call = async (send: () => Promise<EditResult>): Promise<SaveResult> => {
     try {
       apply(await enqueue(send));
       return { ok: true };

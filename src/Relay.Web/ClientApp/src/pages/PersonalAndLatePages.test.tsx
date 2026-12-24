@@ -53,7 +53,7 @@ vi.mock('../api/clients/lookups', () => ({
 vi.mock('../auth/useUser', () => ({ useUser: () => ({ data: { id: 'me', name: 'Me' } }) }));
 vi.mock('../api/http', async (orig) => ({ ...(await orig<typeof import('../api/http')>()), saveBlob: vi.fn() }));
 
-const department = { id: 1, code: 5, departmentName: 'Department', abbreviation: 'DEP' };
+const department = { id: 1, code: 5, departmentName: 'Department', abbreviation: 'DEP', admins: [], config: null };
 
 function render_(path: string | { pathname: string; state: unknown }, element: React.ReactNode, route: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -8,7 +8,7 @@ function node(id: number, over: Partial<HierarchyNode> = {}): HierarchyNode {
   return {
     id, rootId: 1, parentId: 1, level: 1, code: `1000 26 001 ${String(id).padStart(2, '0')}`, name: `Task ${id}`,
     percentFinished: 0, dateStarted: '2026-01-01T00:00:00', dateOfExpectedCompletion: '2026-12-31T00:00:00',
-    solverList: [], state: AssignmentState.Ongoing, canEdit: true, hasChildren: false, ...over,
+    solverList: [], state: AssignmentState.Ongoing, canEdit: true, canEditTooltip: '', linkCount: 0, hasChildren: false, ...over,
   };
 }
 

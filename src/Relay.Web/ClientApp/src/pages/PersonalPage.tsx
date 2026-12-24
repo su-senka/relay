@@ -28,11 +28,12 @@ function toListItem(p: PersonalAssignmentItem): AssignmentListItem {
   return {
     ...p,
     description: '',
-    managerOwner: null,
     coworkers: [],
     sections: [],
     category: null,
     hasChildren: false,
+    isTransfered: false,
+    responsible: null,
     isLocked: p.isLocked ?? false,
     parentCode: p.parentCode ?? null,
     parentName: p.parentName ?? null,

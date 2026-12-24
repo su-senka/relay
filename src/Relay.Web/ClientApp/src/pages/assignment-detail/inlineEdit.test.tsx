@@ -60,7 +60,7 @@ vi.mock('../../components/RichTextEditor', () => ({
   ),
 }));
 
-const department = { id: 1, code: 5, departmentName: 'Department', abbreviation: 'DEP' };
+const department = { id: 1, code: 5, departmentName: 'Department', abbreviation: 'DEP', admins: [], config: null };
 const person = (name: string) => ({ guid: name, displayName: name, username: '', email: '' });
 
 function assignment(over: Record<string, unknown> = {}) {

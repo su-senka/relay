@@ -54,15 +54,16 @@ vi.mock('../lib/format', async (orig) => {
   return { ...real, formatAssignmentCode: vi.fn(real.formatAssignmentCode) };
 });
 
-const department = { id: 1, code: 5, departmentName: 'Department', abbreviation: 'DEP' };
+const department = { id: 1, code: 5, departmentName: 'Department', abbreviation: 'DEP', admins: [], config: null };
 
 function item(over: Partial<AssignmentListItem>): AssignmentListItem {
   return {
     id: 1, parentId: null, level: 0, code: '26001', name: 'Café 2027', description: '',
-    state: AssignmentState.Ongoing, managerOwner: null,
+    state: AssignmentState.Ongoing,
     solverList: [{ guid: 's', displayName: 'Jordan Lee', username: '', email: '' }], coworkers: [],
     dateStarted: '2026-01-01', dateOfExpectedCompletion: '2099-12-31T00:00:00', sections: [], percentFinished: 60,
-    category: null, departments: [], hasChildren: false, isLocked: false, ...over,
+    category: null, departments: [], hasChildren: false, isLocked: false, isTransfered: false, canceledByAncestor: false,
+    parentCode: null, parentName: null, responsible: null, linkCount: 0, ...over,
   };
 }
 

@@ -20,7 +20,7 @@ const task = (id: number, over: Partial<MyWorkTask> = {}): MyWorkTask => ({
   dateOfExpectedCompletion: '2099-12-31T00:00:00', percentFinished: 0, canceledByAncestor: false, ...over,
 });
 
-const anna = { guid: 'a', displayName: 'Taylor Brooks', username: '', email: '' };
+const anna = { guid: 'a', displayName: 'Taylor Brooks', username: '', email: '', editable: false };
 
 const empty: MyWork = {
   inProgress: { items: [], total: 0 },

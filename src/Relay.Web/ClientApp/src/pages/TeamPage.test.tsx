@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { ThemeProvider } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import type { Team, PersonRef } from '../api/contracts';
+import type { Team, TeamMember, PersonRef } from '../api/contracts';
 import { ApiError } from '../api/http';
 import { ToastProvider } from '../components/ToastProvider';
 import { buildTheme } from '../theme';
@@ -31,7 +31,7 @@ vi.mock('../components/PersonPicker', () => ({
   ),
 }));
 
-const person = (name: string): PersonRef => ({ guid: `g-${name}`, displayName: name, username: '', email: '' });
+const person = (name: string): TeamMember['person'] => ({ guid: `g-${name}`, displayName: name, username: '', email: '', editable: false });
 
 const baf = (over: Partial<Team> = {}): Team => ({
   id: 7,

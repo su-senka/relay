@@ -13,7 +13,7 @@ vi.mock('../api/clients/admin', () => ({ departmentAdminsApi: { getDepartment: m
 vi.mock('../api/clients/lookups', () => ({ positionsApi: { forDepartment: mocks.functions } }));
 vi.mock('../hooks/useProfilePhoto', () => ({ useProfilePhotoBlob: () => ({ data: undefined }) }));
 
-const department = { id: 1, code: 5, departmentName: 'Finance', abbreviation: 'FIN' };
+const department = { id: 1, code: 5, departmentName: 'Finance', abbreviation: 'FIN', admins: [], config: null };
 const person = (guid: string, displayName: string, email = '') => ({ guid, displayName, email, username: '' });
 
 function renderPage() {

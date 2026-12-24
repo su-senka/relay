@@ -64,6 +64,7 @@ export const stateLabels: Record<AssignmentState, string> = {
   [AssignmentState.Completed]: 'Completed',
   [AssignmentState.Canceled]: 'Canceled',
   [AssignmentState.InReview]: 'In review',
+  [AssignmentState.Overdue]: 'Overdue',
 };
 
 /**
@@ -85,13 +86,14 @@ export function closedFactLabel(state: AssignmentState): string {
 /**
  * State -> a key into `theme.app.data`, not a MUI colour name. Status is drawn as a dot beside
  * the label (see AssignmentChips), so what is needed is the actual hue: Ongoing blue, Completed
- * green, In review violet, Canceled grey (`mutedMark`, 3:1+ like every mark).
+ * green, In review violet, Overdue red, Canceled grey (`mutedMark`, 3:1+ like every mark).
  */
-export const stateColors: Record<AssignmentState, 'info' | 'review' | 'done' | 'mutedMark'> = {
+export const stateColors: Record<AssignmentState, 'info' | 'review' | 'done' | 'mutedMark' | 'danger'> = {
   [AssignmentState.Ongoing]: 'info',
   [AssignmentState.Completed]: 'done',
   [AssignmentState.Canceled]: 'mutedMark',
   [AssignmentState.InReview]: 'review',
+  [AssignmentState.Overdue]: 'danger',
 };
 
 /**

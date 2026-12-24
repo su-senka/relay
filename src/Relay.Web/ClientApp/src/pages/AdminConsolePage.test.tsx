@@ -18,7 +18,7 @@ vi.mock('./admin/ReservationsPanel', () => ({ ReservationsPanel: () => null }));
 vi.mock('./admin/TransferPanel', () => ({ TransferPanel: () => null }));
 vi.mock('./admin/DepartmentAdminsPanel', () => ({ DepartmentAdminsPanel: () => null }));
 
-const department = { id: 1, code: 1000, departmentName: 'Finance', abbreviation: 'FIN' };
+const department = { id: 1, code: 1000, departmentName: 'Finance', abbreviation: 'FIN', admins: [], config: null };
 
 function renderAt(url: string, wide: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({

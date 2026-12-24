@@ -11,7 +11,7 @@ function node(id: number, name: string, parentId: number | null, hasChildren: bo
   return {
     id, rootId: 1, parentId, level: 0, code: `2600${id}`, name, percentFinished: 40,
     dateStarted: '2026-01-01T00:00:00', dateOfExpectedCompletion: '2099-12-31T00:00:00',
-    solverList: [{ displayName: 'Jordan Lee', gUID: 'g' }], state: AssignmentState.Ongoing, canEdit: true, hasChildren, ...over,
+    solverList: [{ displayName: 'Jordan Lee', guid: 'g' }], state: AssignmentState.Ongoing, canEdit: true, canEditTooltip: '', linkCount: 0, hasChildren, ...over,
   };
 }
 
