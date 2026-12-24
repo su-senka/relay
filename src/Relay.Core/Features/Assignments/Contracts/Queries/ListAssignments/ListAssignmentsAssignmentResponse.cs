@@ -1,3 +1,5 @@
+using Relay.Core.Domain.Enums;
+
 namespace Relay.Core.Features.Assignments.Contracts.Queries.ListAssignments
 {
     public class ListAssignmentsAssignmentResponse
@@ -19,7 +21,7 @@ namespace Relay.Core.Features.Assignments.Contracts.Queries.ListAssignments
 
         public string Description { get; set; } = string.Empty;
 
-        public ListAssignmentsStateResponse State { get; set; }
+        public AssignmentState State { get; set; }
 
         public ListAssignmentsPersonResponse? Responsible { get; set; }
 

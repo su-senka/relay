@@ -50,7 +50,7 @@ public class GetAssignmentHierarchyHandler(
             PercentFinished = db.PercentFinished,
             DateStarted = db.DateStarted,
             DateOfExpectedCompletion = db.DateOfExpectedCompletion,
-            State = (GetAssignmentHierarchyStateResponse)db.State,
+            State = (AssignmentState)db.State,
             CanEdit = canEditData.Item1,
             CanEditTooltip = canEditData.Item2
         };

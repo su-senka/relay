@@ -94,7 +94,7 @@ public class ListPersonalAssignmentsHandler(
             Level = bo.Level,
             Code = bo.Code,
             Name = bo.Name,
-            State = (ListPersonalAssignmentsStateResponse)bo.State,
+            State = (AssignmentState)bo.State,
             DateStarted = bo.DateStarted,
             DateOfExpectedCompletion = bo.DateOfExpectedCompletion,
             PercentFinished = bo.PercentFinished,

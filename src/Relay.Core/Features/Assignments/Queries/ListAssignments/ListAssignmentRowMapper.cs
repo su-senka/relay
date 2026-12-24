@@ -153,7 +153,7 @@ public sealed class ListAssignmentRowMapper(IPeopleDirectory directory)
             Code = bo.Code,
             Name = bo.Name,
             Description = bo.Description,
-            State = (ListAssignmentsStateResponse)bo.State,
+            State = (AssignmentState)bo.State,
             DateStarted = bo.DateStarted,
             DateOfExpectedCompletion = bo.DateOfExpectedCompletion,
             PercentFinished = bo.PercentFinished,

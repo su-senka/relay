@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+using Relay.Core.Domain.Enums;
 
 namespace Relay.Core.Features.Assignments.Contracts.Queries.ListPersonalAssignments
 {
@@ -35,7 +35,7 @@ namespace Relay.Core.Features.Assignments.Contracts.Queries.ListPersonalAssignme
 
         public string Name { get; set; } = string.Empty;
 
-        public ListPersonalAssignmentsStateResponse State { get; set; }
+        public AssignmentState State { get; set; }
 
         public DateTime DateStarted { get; set; }
 
@@ -48,16 +48,6 @@ namespace Relay.Core.Features.Assignments.Contracts.Queries.ListPersonalAssignme
         public List<ListPersonalAssignmentsPersonResponse> SolverList { get; set; } = [];
 
         public List<ListPersonalAssignmentsDepartmentResponse> Departments { get; set; } = [];
-    }
-
-    public enum ListPersonalAssignmentsStateResponse
-    {
-        [Display(Name = "Ongoing")]
-        Ongoing,
-        [Display(Name = "Completed")]
-        Completed,
-        [Display(Name = "Canceled")]
-        Canceled
     }
 
     public class ListPersonalAssignmentsPersonResponse
