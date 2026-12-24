@@ -26,12 +26,22 @@ export async function body(id: string): Promise<MailBody> {
 /** The card's text without markup: what a reader sees in the client. */
 export function readable(mail: MailBody): string {
   const card = mail.HTML.split('padding:24px 28px;">')[1]?.split('This is an automatic message')[0] ?? mail.HTML;
-  const decoded = card
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+  const decoded = card.replace(/<[^>]+>/g, ' ').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, decodeEntity);
   return decoded.replace(/\s+/g, ' ').trim();
+}
+
+const NAMED_ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+/**
+ * One entity, decoded in a single pass over the text: replacing `&amp;` first and `&lt;` after would turn
+ * a literal `&amp;lt;` into `<`.
+ */
+function decodeEntity(entity: string, name: string): string {
+  if (name[0] === '#') {
+    const hex = name[1] === 'x' || name[1] === 'X';
+    return String.fromCodePoint(parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10));
+  }
+  return NAMED_ENTITIES[name.toLowerCase()] ?? entity;
 }
 
 /**
