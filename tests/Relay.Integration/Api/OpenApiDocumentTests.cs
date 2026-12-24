@@ -66,8 +66,8 @@ public sealed class OpenApiDocumentTests(DatabaseFixture fixture)
         id["pattern"].ShouldBeNull();
 
         var state = schemas["AssignmentState"]!;
-        state["enum"]!.AsArray().Select(v => v!.GetValue<long>()).ShouldBe([0L, 1L, 2L, 3L]);
-        state["x-enum-varnames"]!.AsArray().Select(v => v!.GetValue<string>()).ShouldBe(["Ongoing", "Completed", "Canceled", "InReview"]);
+        state["enum"]!.AsArray().Select(v => v!.GetValue<long>()).ShouldBe([0L, 1L, 2L, 3L, 4L]);
+        state["x-enum-varnames"]!.AsArray().Select(v => v!.GetValue<string>()).ShouldBe(["Ongoing", "Completed", "Canceled", "InReview", "Overdue"]);
     }
 
     private async Task<string> ServedAsync(CancellationToken ct)
