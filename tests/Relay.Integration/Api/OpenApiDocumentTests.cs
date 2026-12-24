@@ -73,6 +73,10 @@ public sealed class OpenApiDocumentTests(DatabaseFixture fixture)
         schemas["AssignmentRefResponse"]!["x-omitted-when-empty"]!.AsArray().Select(v => v!.GetValue<string>())
             .ShouldBe(["canceledByAncestor", "code", "dateOfExpectedCompletion", "name", "parent", "solvers", "state"]);
         schemas["AssignmentDetail"]!["x-omitted-when-empty"].ShouldBeNull();
+
+        // FieldChange<int> and FieldChange<int?> are two schemas: a category can be cleared, a percentage can't.
+        schemas["FieldChangeOfint"]!["properties"]!["to"]!["type"]!.ToJsonString().ShouldBe("\"integer\"");
+        schemas["FieldChangeOfintOrNull"]!["properties"]!["to"]!["type"]!.ToJsonString().ShouldBe("[\"null\",\"integer\"]");
     }
 
     private async Task<string> ServedAsync(CancellationToken ct)
