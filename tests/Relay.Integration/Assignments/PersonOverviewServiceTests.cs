@@ -75,10 +75,10 @@ public sealed class PersonOverviewServiceTests(DatabaseFixture fixture) : Integr
         var directory = Substitute.For<IPeopleDirectory>();
         directory.GetPersonAsync(Arg.Any<Guid>()).Returns(call => new DirectoryPerson
         {
-            DisplayName = "Sam Carter - Example Org",
+            DisplayName = "Sam Carter",
             Guid = call.Arg<Guid>().ToString(),
             Email = "sam@example.com",
-            Username = "jnovak"
+            Username = "scarter"
         });
 
         var logs = new CapturingLoggerFactory();
