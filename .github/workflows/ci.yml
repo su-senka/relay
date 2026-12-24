@@ -45,6 +45,15 @@ jobs:
       - name: Integration tests
         run: dotnet test tests/Relay.Integration --no-build
 
+      # OpenApiDocumentTests puts the served document here when the committed one is out of date.
+      - name: Upload the served OpenAPI document
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: openapi
+          path: artifacts/openapi/
+          if-no-files-found: ignore
+
   client:
     name: Client
     runs-on: ubuntu-latest

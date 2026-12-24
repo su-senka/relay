@@ -9,6 +9,10 @@
 		<LangVersion>14</LangVersion>
 	</PropertyGroup>
 	<ItemGroup>
+		<!-- OpenApiDocumentTests hosts the API with WebApplicationFactory<Program>. -->
+		<InternalsVisibleTo Include="Relay.Integration" />
+	</ItemGroup>
+	<ItemGroup>
 		<_WebToolingArtifacts Remove="Properties\PublishProfiles\DEV_Release_Folder.pubxml" />
 		<_WebToolingArtifacts Remove="Properties\PublishProfiles\DEV_STAGING_Folder.pubxml" />
 	</ItemGroup>
