@@ -1,4 +1,3 @@
-using System.Reflection;
 using MailKit.Net.Smtp;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -36,8 +35,8 @@ public sealed class EmailServiceAddressTests
             ["avery@example.com", "Not Found", "", "  ", "bob", "Avery@EXAMPLE.com", "jordan@example.com"]);
 
         await smtp.Received(1).SendAsync(
-            Arg.Is<MimeMessage>(m => m.To.Mailboxes.Select(a => a.Address).SequenceEqual(new[] { "avery@example.com", "jordan@example.com" })),
-            Arg.Any<CancellationToken>(), Arg.Any<MailKit.ITransferProgress>());
+            Arg.Is<MailKit.ISendRequest>(r => r is TolerantSendRequest && r.Message.To.Mailboxes.Select(a => a.Address).SequenceEqual(new[] { "avery@example.com", "jordan@example.com" })),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -60,18 +59,21 @@ public sealed class EmailServiceAddressTests
         await sut.SendEmailAsync("Subject", "<p>x</p>", ["ok@example.com", "Not Found"]);
 
         await smtp.Received(1).SendAsync(
-            Arg.Is<MimeMessage>(m => m.To.Mailboxes.Select(a => a.Address).SequenceEqual(new[] { "ok@example.com" })),
-            Arg.Any<CancellationToken>(), Arg.Any<MailKit.ITransferProgress>());
+            Arg.Is<MailKit.ISendRequest>(r => r is TolerantSendRequest && r.Message.To.Mailboxes.Select(a => a.Address).SequenceEqual(new[] { "ok@example.com" })),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public void TolerantSmtpClient_RefusedRecipient_DoesNotThrow()
+    public void TolerantSendRequest_RefusedRecipient_DoesNotThrow()
     {
-        using var client = new TolerantSmtpClient(NullLogger<TolerantSmtpClient>.Instance);
-        var method = typeof(TolerantSmtpClient).GetMethod(
-            "OnRecipientNotAccepted", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress("Relay", "relay@example.com"));
+        message.To.Add(new MailboxAddress("x", "gone@example.com"));
+        var refused = message.To.Mailboxes.Single();
+        var response = new SmtpResponse(SmtpStatusCode.MailboxUnavailable, "550 no such user");
 
-        Should.NotThrow(() => method.Invoke(client,
-            [new MimeMessage(), new MailboxAddress("x", "gone@example.com"), new SmtpResponse(SmtpStatusCode.MailboxUnavailable, "550 no such user")]));
+        // MailKit's own request fails the whole mail on one refusal; ours doesn't.
+        Should.Throw<SmtpCommandException>(() => new SmtpSendRequest(message).OnRecipientNotAccepted(refused, response));
+        Should.NotThrow(() => new TolerantSendRequest(message, NullLogger.Instance).OnRecipientNotAccepted(refused, response));
     }
 }

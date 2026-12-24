@@ -96,9 +96,8 @@ public class EmailService(ILogger<EmailService> logger, ISmtpClient smtpClient, 
         if (string.IsNullOrWhiteSpace(value))
             return false;
 
-        // MimeKit accepts addresses without a domain by default, so require the '@' explicitly.
-        if (!MailboxAddress.TryParse(new ParserOptions { AllowAddressesWithoutDomain = false }, value.Trim(), out var mailbox)
-            || !mailbox.Address.Contains('@'))
+        // MimeKit can accept an address without a domain, so require the '@' explicitly.
+        if (!MailboxAddress.TryParse(value.Trim(), out var mailbox) || !mailbox.Address.Contains('@'))
             return false;
 
         address = value.Trim();
@@ -128,7 +127,7 @@ public class EmailService(ILogger<EmailService> logger, ISmtpClient smtpClient, 
     private async Task SendToSmtpAsync(SmtpSettings settings, MimeMessage message, CancellationToken cancellationToken)
     {
         await smtpClient.ConnectAsync(settings.Host, settings.Port, cancellationToken: cancellationToken);
-        await smtpClient.SendAsync(message, cancellationToken);
+        await smtpClient.SendAsync(new TolerantSendRequest(message, logger), cancellationToken);
         await smtpClient.DisconnectAsync(true, cancellationToken);
     }
 }

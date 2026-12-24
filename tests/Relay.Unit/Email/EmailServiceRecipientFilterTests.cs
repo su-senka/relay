@@ -61,8 +61,8 @@ public sealed class EmailServiceRecipientFilterTests
         await sut.SendEmailAsync("Subject", "<p>x</p>", ["ok@example.com", "blocked@other.test"]);
 
         await smtp.Received(1).SendAsync(
-            Arg.Is<MimeMessage>(m => m.To.Mailboxes.Select(a => a.Address).SequenceEqual(new[] { "ok@example.com" })),
-            Arg.Any<CancellationToken>(), Arg.Any<MailKit.ITransferProgress>());
+            Arg.Is<MailKit.ISendRequest>(r => r is TolerantSendRequest && r.Message.To.Mailboxes.Select(a => a.Address).SequenceEqual(new[] { "ok@example.com" })),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]

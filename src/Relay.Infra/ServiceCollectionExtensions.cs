@@ -193,10 +193,10 @@ public static class ServiceCollectionExtensions
             return new Relay.Infra.Notifications.NotificationSwitchesStore(path, sp.GetRequiredService<ILogger<Relay.Infra.Notifications.NotificationSwitchesStore>>());
         });
         services.AddScoped<IEmailService, EmailService>();
-        services.AddScoped<ISmtpClient, TolerantSmtpClient>(sp =>
+        services.AddScoped<ISmtpClient, SmtpClient>(sp =>
         {
             var settings = sp.GetRequiredService<IOptions<SmtpSettings>>().Value;
-            return new TolerantSmtpClient(sp.GetRequiredService<ILogger<TolerantSmtpClient>>())
+            return new SmtpClient
             {
                 ServerCertificateValidationCallback = BuildCertificateValidator(settings)
             };
