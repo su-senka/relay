@@ -207,7 +207,7 @@ public sealed class TeamTests(DatabaseFixture fixture) : IntegrationTestBase(fix
         var baf = await BafAsync();
         await using var scope = AsAdmin();
 
-        var dup = await Should.ThrowAsync<ValidationException>(() => scope.Commands.Handle(new CreateTeamCommand(_department, "baf", null), Ct));
+        var dup = await Should.ThrowAsync<ValidationException>(() => scope.Commands.Handle(new CreateTeamCommand(_department, "facilities", null), Ct));
         dup.Errors.Single().ErrorMessage.ShouldBe("The department already has a team with this name.");
 
         var other = await scope.Commands.Handle(new CreateTeamCommand(_department, "Support desk", null), Ct);
