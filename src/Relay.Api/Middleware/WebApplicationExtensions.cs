@@ -430,7 +430,7 @@ public static class WebApplicationExtensions
                 case OperationCanceledException when context.RequestAborted.IsCancellationRequested:
                     statusCode = StatusCodes.Status499ClientClosedRequest;
                     problemDetails = new ProblemDetails { Status = statusCode, Title = "Client closed request" };
-                    logger.LogDebug("Request {Path} cancelled by the client", context.Request.Path);
+                    logger.LogDebug("Request {Path} cancelled by the client", LogSafe.Line(context.Request.Path.Value));
                     break;
 
                 default:

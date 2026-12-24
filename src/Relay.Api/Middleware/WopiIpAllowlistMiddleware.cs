@@ -39,7 +39,7 @@ public class WopiIpAllowlistMiddleware
         {
             _logger.LogWarning(
                 "WOPI request to {Path} from {RemoteIp} blocked by Wopi:AllowedIpRanges",
-                context.Request.Path, remote);
+                LogSafe.Line(context.Request.Path.Value), remote);
 
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
