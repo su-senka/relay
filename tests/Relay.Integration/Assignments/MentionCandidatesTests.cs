@@ -101,7 +101,8 @@ public sealed class MentionCandidatesTests(DatabaseFixture fixture) : Integratio
     [Fact]
     public async Task Then_the_directory_without_duplicates_or_the_caller()
     {
-        var rows = await AsAvery(_id, "n");
+        // Every name has an "r", so all three of the task's people match and the directory follows.
+        var rows = await AsAvery(_id, "r");
 
         rows.Select(r => r.Guid).ShouldBe([_sol.ToString(), _cyril.ToString(), _ivo.ToString(), _dir.ToString()]);
         rows.Last().IsParticipant.ShouldBeFalse();
