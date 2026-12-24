@@ -23,7 +23,7 @@ public static class ServiceCollectionExtensions
 
         // Asp.Versioning.OpenApi has no .NET 11 build yet; the built-in generator reads the
         // explorer's "v1" group instead.
-        services.AddOpenApi("v1");
+        services.AddOpenApi("v1", options => options.AddSchemaTransformer<OpenApi.ClientSchemaTransformer>());
 
         AddAuthentication(services, configuration);
         AddApiVersioning(services);

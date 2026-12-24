@@ -33,10 +33,7 @@ public sealed class OpenApiDocumentTests(DatabaseFixture fixture)
     public async Task The_committed_document_is_what_the_API_serves()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var factory = new ApiFactory(await CreateDatabaseAsync(ct));
-        using var client = factory.CreateClient();
-
-        var served = Normalize(await client.GetStringAsync("/openapi/v1.json", ct));
+        var served = Normalize(await ServedAsync(ct));
 
         var committedPath = Path.Combine(RepoRoot(), "src", "Relay.Web", "ClientApp", "openapi", "v1.json");
         if (Environment.GetEnvironmentVariable("RELAY_UPDATE_OPENAPI") == "1")
@@ -55,6 +52,29 @@ public sealed class OpenApiDocumentTests(DatabaseFixture fixture)
 
         committed.ShouldBe(served,
             "openapi/v1.json is out of date. Run this test with RELAY_UPDATE_OPENAPI=1 (or take artifacts/openapi/v1.json), then npm run gen:api.");
+    }
+
+    [Fact]
+    public async Task Numbers_are_numbers_and_enums_carry_their_names()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var schemas = JsonNode.Parse(await ServedAsync(ct))!["components"]!["schemas"]!.AsObject();
+
+        // ReviewAssignmentRequest.id is an int: no "string" alternative, no pattern.
+        var id = schemas["ReviewAssignmentRequest"]!["properties"]!["id"]!;
+        id["type"]!.ToJsonString().ShouldBe("\"integer\"");
+        id["pattern"].ShouldBeNull();
+
+        var state = schemas["AssignmentState"]!;
+        state["enum"]!.AsArray().Select(v => v!.GetValue<long>()).ShouldBe([0L, 1L, 2L, 3L]);
+        state["x-enum-varnames"]!.AsArray().Select(v => v!.GetValue<string>()).ShouldBe(["Ongoing", "Completed", "Canceled", "InReview"]);
+    }
+
+    private async Task<string> ServedAsync(CancellationToken ct)
+    {
+        await using var factory = new ApiFactory(await CreateDatabaseAsync(ct));
+        using var client = factory.CreateClient();
+        return await client.GetStringAsync("/openapi/v1.json", ct);
     }
 
     /// <summary>Stable text: no server list (it names the test host), two-space indent, LF and a final newline.</summary>
