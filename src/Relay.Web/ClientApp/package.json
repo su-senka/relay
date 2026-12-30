@@ -29,7 +29,7 @@
     "@tiptap/suggestion": "3.35.3",
     "dompurify": "^3.5.2",
     "html-react-parser": "6.1.13",
-    "motion": "^14.14.0",
+    "motion": "^15.0.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router": "^7.18.5"
